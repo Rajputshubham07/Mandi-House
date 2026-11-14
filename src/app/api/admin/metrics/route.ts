@@ -9,3 +9,4 @@ export async function GET() {
     metrics: SEED_ADMIN_METRICS,
   });
 }
+

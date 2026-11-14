@@ -234,3 +234,4 @@ export const PriceAlertsManager: React.FC = () => {
     </div>
   );
 };
+

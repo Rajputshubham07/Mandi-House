@@ -341,3 +341,4 @@ export const SEED_ADMIN_METRICS: AdminSystemMetrics = {
   last_mandi_sync_timestamp: '2026-11-14T06:30:00Z',
   system_health: 'optimal',
 };
+

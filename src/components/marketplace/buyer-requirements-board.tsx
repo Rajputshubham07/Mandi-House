@@ -163,3 +163,4 @@ export const BuyerRequirementsBoard: React.FC = () => {
     </div>
   );
 };
+

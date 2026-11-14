@@ -170,3 +170,4 @@ test('Price Alert condition evaluation for above and below thresholds', () => {
   // Target ₹2,700, condition below, current price ₹2,680 -> triggers!
   assert.equal(evaluateAlert(2700, 'below', 2680), true);
 });
+

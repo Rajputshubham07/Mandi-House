@@ -75,22 +75,23 @@ export async function fetchAgmarknetData(
   }
 
   // Construct secure server-side URL
-  const url = new URL(`${DATA_GOV_BASE_URL}/${AGMARKNET_RESOURCE_ID}`);
+  const resourceId = process.env.DATA_GOV_IN_RESOURCE_ID || AGMARKNET_RESOURCE_ID;
+  const url = new URL(`${DATA_GOV_BASE_URL}/${resourceId}`);
   url.searchParams.set('api-key', apiKey);
   url.searchParams.set('format', 'json');
   url.searchParams.set('limit', String(params.limit || 100));
   url.searchParams.set('offset', String(params.offset || 0));
 
-  if (params.state) {
+  if (params.state && params.state !== 'ALL') {
     url.searchParams.set('filters[state]', params.state);
   }
-  if (params.district) {
+  if (params.district && params.district !== 'ALL') {
     url.searchParams.set('filters[district]', params.district);
   }
-  if (params.market) {
+  if (params.market && params.market !== 'ALL') {
     url.searchParams.set('filters[market]', params.market);
   }
-  if (params.commodity) {
+  if (params.commodity && params.commodity !== 'ALL') {
     url.searchParams.set('filters[commodity]', params.commodity);
   }
 

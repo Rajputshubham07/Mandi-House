@@ -155,3 +155,4 @@ CREATE POLICY "Public Read FPO Pools" ON public.fpo_group_pools FOR SELECT TO an
 
 -- Price Alerts: User Only
 CREATE POLICY "User Manage Price Alerts" ON public.price_alerts FOR ALL TO authenticated USING (auth.uid() = user_id);
+

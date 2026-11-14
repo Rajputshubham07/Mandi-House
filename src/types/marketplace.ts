@@ -155,3 +155,4 @@ export interface AdminSystemMetrics {
   last_mandi_sync_timestamp: string;
   system_health: 'optimal' | 'warning' | 'degraded';
 }
+
