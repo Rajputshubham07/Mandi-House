@@ -3,6 +3,11 @@ node_modules
 /.pnp
 .pnp.js
 
+# Python venv
+python-service/.venv/
+__pycache__/
+*.pyc
+
 # Testing
 /coverage
 

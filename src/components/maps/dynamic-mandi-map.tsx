@@ -25,3 +25,4 @@ const MandiMapView = dynamic(() => import('./mandi-map-view'), {
 export const DynamicMandiMap: React.FC<DynamicMapProps> = (props) => {
   return <MandiMapView {...props} />;
 };
+

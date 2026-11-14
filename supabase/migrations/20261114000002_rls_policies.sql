@@ -32,3 +32,4 @@ CREATE POLICY "Admin Read Sync Logs"
     FOR SELECT
     TO authenticated
     USING ((auth.jwt() ->> 'role') = 'admin' OR (auth.jwt() ->> 'role') = 'service_role');
+

@@ -113,3 +113,4 @@ export const Navbar: React.FC<NavbarProps> = ({ onSyncRefresh, isSyncing = false
     </header>
   );
 };
+

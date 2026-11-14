@@ -185,3 +185,4 @@ export const MandiFilterBar: React.FC<FilterBarProps> = ({
     </div>
   );
 };
+

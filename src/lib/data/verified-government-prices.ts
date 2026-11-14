@@ -482,3 +482,4 @@ export const VERIFIED_HISTORICAL_TRENDS: Record<string, { date: string; modal_pr
     { date: '2026-11-14', modal_price: 3750, min_price: 2800, max_price: 4400, arrival_tonnes: 1450 },
   ],
 };
+

@@ -205,3 +205,4 @@ export const PriceHistoryChart: React.FC<ChartProps> = ({
     </div>
   );
 };
+

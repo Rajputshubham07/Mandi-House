@@ -171,3 +171,4 @@ export const MandiPriceCards: React.FC<PriceCardsProps> = ({
     </div>
   );
 };
+

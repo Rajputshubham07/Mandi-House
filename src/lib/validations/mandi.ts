@@ -148,3 +148,4 @@ export function normalizeGovRecord(raw: unknown): NormalizedMandiPrice | null {
     source: 'agmarknet',
   };
 }
+

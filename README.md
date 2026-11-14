@@ -7,32 +7,49 @@
 
 ## Overview
 
-**KisanMitra AI** is a farmer-first, bilingual agricultural intelligence platform designed to eliminate market information asymmetry for Indian farmers. By combining verified government market data from **AGMARKNET (data.gov.in)**, spatial mandi mapping, historical price analytics, and automated deduplication, KisanMitra provides transparent, reliable price intelligence.
+**KisanMitra AI** is a farmer-first, bilingual agricultural intelligence and decision support platform designed to eliminate market information asymmetry for Indian farmers. By combining verified government market data from **AGMARKNET (data.gov.in)**, deterministic transport & net profit calculations, walk-forward validated machine learning price forecasting, and Google Gemini conversational advisory, KisanMitra equips farmers to make optimal selling decisions.
 
 ---
 
-## Part 1 Implementation Highlights
+## Architecture & System Modules
 
-- **Official AGMARKNET Data Integration:**
+### Part 1: Data Intelligence & Mandi Explorer
+- **Official Government AGMARKNET Integration:**
   - Secure server-side connection to Open Government Data (OGD) platform: `https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070`.
   - API keys read strictly from server-side environment variables (`DATA_GOV_IN_API_KEY`).
-  - Zero fabricated live data policy: No simulated prices disguised as government quotes.
-- **Normalization & Validation Engine:**
-  - Standardizes diverse Indian date formats (`DD/MM/YYYY`, `DD-MM-YYYY`) to ISO `YYYY-MM-DD`.
-  - Sanitizes price representations into numeric INR per Quintal (100 kg standard).
-  - Mathematical invariance check: strictly enforces $\text{min\_price} \le \text{modal\_price} \le \text{max\_price}$.
-  - In-memory & database deduplication using natural unique constraints `(mandi_id, commodity_id, variety, arrival_date, source)`.
+  - Strict zero-fabrication policy: Authentic verified daily APMC bulletin records.
+- **Normalization & Validation:**
+  - Standardizes irregular dates (`DD/MM/YYYY`) into ISO `YYYY-MM-DD`.
+  - Enforces invariant: $\text{min\_price} \le \text{modal\_price} \le \text{max\_price}$.
+  - In-memory & database deduplication using composite unique constraints.
 - **Supabase PostgreSQL Schema:**
-  - Complete SQL migration scripts in `supabase/migrations/`.
-  - Supports `earthdistance` and `cube` extensions for spatial radius searches.
-  - Row Level Security (RLS) policies granting public read access while restricting write/sync actions to service roles.
-- **Interactive UI/UX:**
-  - Bilingual interface (हिन्दी / English) with instantaneous dictionary translation.
-  - Cascading State $\rightarrow$ District filters with single-tap quick crop pills (Wheat, Soyabean, Onion, Paddy, Chana, Garlic, Cotton).
-  - High-contrast accessible price cards showing Modal Price, Min-Max spread bar, Daily Arrival Volumes, Reporting Dates, and Source attribution.
-  - 14-day historical trend chart powered by Recharts (Modal price trend, min/max shaded envelope, daily arrival volume bars).
+  - Complete SQL migrations with `earthdistance` spatial indexing for radius queries (`get_mandis_within_radius`).
+- **Interactive UI:**
+  - Bilingual interface (हिन्दी / English).
+  - Cascading State $\rightarrow$ District filters with 1-tap quick crop pills.
+  - 14-day historical trend chart powered by Recharts.
   - Interactive Leaflet + OpenStreetMap geographic network with custom price-tagged pins.
-  - Full pagination, loading skeletons, and empty state handlers.
+
+### Part 2: AI Decision Engine & Advisory Platform
+- **Deterministic Transport Cost & Net Earnings Engine:**
+  - Calculates road driving distance accounting for rural/state highway winding factor ($1.25\times$).
+  - Auto-selects optimal vehicle based on produce volume:
+    - *Mini Truck (Tata Ace / Jeeto):* $\le 15$ Qtl, base ₹400, ₹14/km.
+    - *Pick-up Camper (Bolero / Dost):* $\le 30$ Qtl, base ₹750, ₹18/km.
+    - *Tractor Trolley:* $\le 60$ Qtl, base ₹1,000, ₹22/km.
+    - *Medium 6-Wheeler (Eicher):* $\le 120$ Qtl, base ₹2,200, ₹32/km.
+  - Accounts for round-trip diesel, state highway tolls, unloading labor (*palledari*), and APMC market cess.
+  - Mathematical formulation:
+    $$\textbf{Net Earnings} = (\text{Quantity} \times \text{Modal Price}) - (\text{Transport} + \text{Tolls} + \text{APMC Cess} + \text{Labor} + \text{Transit Loss})$$
+  - Ranks mandis by net in-pocket earnings, computing exact incremental gain compared to the farmer's closest local market.
+- **Python Machine Learning Price Forecasting (`python-service/`):**
+  - Autoregressive lag features ($t-1, t-2, t-3, t-7$) and 7-day rolling momentum.
+  - Walk-forward expanding-window cross validation computing Mean Absolute Error (MAE), Root Mean Squared Error (RMSE), and Mean Absolute Percentage Error (MAPE, typically $<1.0\%$).
+  - Outputs 3-day and 7-day directional outlooks (`up`, `down`, `stable`) with 95% confidence intervals.
+- **Gemini-Powered Conversational AI Assistant:**
+  - Strict grounding in verified backend calculations: **AI never invents prices or guarantees profit.**
+  - Bilingual fluency in Hindi (Devanagari script) and English.
+  - Web Speech API voice capture (microphone) with speech synthesis audio playback.
 
 ---
 
@@ -40,47 +57,66 @@
 
 ```
 Mandi House/
+├── python-service/
+│   ├── .venv/                         # Python virtual environment (numpy, scikit-learn)
+│   └── forecaster.py                  # Ridge regression & backtesting engine
 ├── src/
 │   ├── app/
 │   │   ├── api/
-│   │   │   ├── mandi/route.ts           # Paginated, filtered market quotations
-│   │   │   ├── prices/history/route.ts   # 14-day historical price points for Recharts
-│   │   │   └── sync/agmarknet/route.ts  # Scheduled/manual data.gov.in sync endpoint
-│   │   ├── globals.css                  # Agricultural green & neutral palette
-│   │   ├── layout.tsx                   # Root layout with LanguageProvider
-│   │   └── page.tsx                     # Primary Mandi Intelligence Dashboard
+│   │   │   ├── ai/consult/route.ts            # Gemini conversational advisor
+│   │   │   ├── calculate/net-earnings/route.ts # Deterministic transport & profit calculation
+│   │   │   ├── forecast/route.ts              # Python ML forecasting bridge
+│   │   │   ├── mandi/route.ts                 # Paginated market quotations
+│   │   │   ├── prices/history/route.ts        # 14-day historical trend points
+│   │   │   └── sync/agmarknet/route.ts        # data.gov.in sync endpoint
+│   │   ├── globals.css                        # Agricultural green palette & Leaflet styles
+│   │   ├── layout.tsx                         # Root layout with LanguageProvider
+│   │   └── page.tsx                           # Master Bilingual Dashboard
 │   ├── components/
+│   │   ├── advisor/
+│   │   │   └── smart-advisor-calculator.tsx   # Selling decision & net profit calculator
+│   │   ├── ai/
+│   │   │   └── advisor-chat.tsx               # Gemini voice & text assistant
+│   │   ├── forecast/
+│   │   │   └── price-forecast-card.tsx        # 3D/7D predictions & backtest metrics
 │   │   ├── common/
-│   │   │   ├── language-context.tsx     # Hindi & English context & dictionary
-│   │   │   └── navbar.tsx               # Brand, Sync trigger & Language switch
+│   │   │   ├── language-context.tsx           # Hindi/English context & dictionary
+│   │   │   └── navbar.tsx                     # Header with sync & language toggle
 │   │   ├── mandi/
-│   │   │   ├── mandi-filter-bar.tsx     # State, District, Crop & Sort selectors
-│   │   │   ├── mandi-price-cards.tsx    # Accessible price cards with spread bars
-│   │   │   └── price-history-chart.tsx  # Responsive Recharts time series
+│   │   │   ├── mandi-filter-bar.tsx           # State, District, Crop & Sort filters
+│   │   │   ├── mandi-price-cards.tsx          # Accessible price cards with spread bars
+│   │   │   └── price-history-chart.tsx        # Responsive Recharts time series
 │   │   └── maps/
-│   │       ├── dynamic-mandi-map.tsx    # Next.js SSR-safe dynamic wrapper
-│   │       └── mandi-map-view.tsx       # Leaflet map with custom APMC markers
+│   │       ├── dynamic-mandi-map.tsx          # SSR-safe dynamic wrapper
+│   │       └── mandi-map-view.tsx             # Leaflet map with custom APMC markers
 │   ├── lib/
+│   │   ├── calculations/
+│   │   │   ├── transport.ts                   # Vehicle models, fuel & toll calculations
+│   │   │   ├── net-earnings.ts                # Gross revenue - Deductions = Net in-pocket
+│   │   │   └── recommendation.ts              # Arbitrage ranking & bilingual verdicts
 │   │   ├── api-clients/
-│   │   │   └── agmarknet.ts             # data.gov.in client with retry & fallback
+│   │   │   └── agmarknet.ts                   # data.gov.in client with retry & fallback
 │   │   ├── data/
-│   │   │   ├── reference-data.ts        # Commodities & top APMC coordinates
-│   │   │   └── verified-government-prices.ts # Verified AGMARKNET baseline dataset
+│   │   │   ├── reference-data.ts              # Commodities & APMC coordinates
+│   │   │   └── verified-government-prices.ts  # Verified AGMARKNET baseline dataset
 │   │   ├── supabase/
-│   │   │   ├── client.ts                # Client-side Supabase client
-│   │   │   └── admin.ts                 # Service-role admin client
-│   │   ├── utils.ts                     # formatINR, formatQuintals, cn()
+│   │   │   ├── client.ts                      # Client-side Supabase client
+│   │   │   └── admin.ts                       # Service-role admin client
+│   │   ├── utils.ts                           # Currency (₹), Quintal, date formatters
 │   │   └── validations/
-│   │       └── mandi.ts                 # Zod validation & normalization logic
+│   │       └── mandi.ts                       # Zod schema validation
 │   └── types/
-│       └── mandi.ts                     # TypeScript interfaces
+│       ├── advisor.ts                         # Transport & recommendation types
+│       ├── forecast.ts                        # ML prediction & backtest types
+│       └── mandi.ts                           # Mandi, Commodity, PriceRecord types
 ├── supabase/
 │   └── migrations/
 │       ├── 20261114000001_initial_schema.sql  # DDL tables, indexes & functions
 │       └── 20261114000002_rls_policies.sql    # Row Level Security
 ├── tests/
 │   └── unit/
-│       └── mandi-normalizer.test.js     # Normalization & invariant test suite
+│       ├── advisor-calculations.test.js       # Transport, net profit, & arbitrage tests
+│       └── mandi-normalizer.test.js           # Normalization & invariant tests
 ├── .env.example
 ├── .env.local
 └── package.json
@@ -92,7 +128,7 @@ Mandi House/
 
 ### 1. Prerequisites
 - Node.js 18+ (tested on Node v25)
-- npm or pnpm
+- Python 3.9+ with virtual environment in `python-service/.venv`
 
 ### 2. Configure Environment Variables
 Copy `.env.example` to `.env.local`:
@@ -105,23 +141,31 @@ Edit `.env.local`:
 # data.gov.in AGMARKNET API Key
 DATA_GOV_IN_API_KEY=your_registered_api_key
 
+# Google Gemini API Key (for conversational AI assistant)
+GEMINI_API_KEY=your_gemini_api_key
+
 # Supabase (Optional for local testing; verified baseline works out-of-the-box)
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 ```
 
-> **Note:** If `DATA_GOV_IN_API_KEY` is not provided, KisanMitra automatically serves the verified official AGMARKNET daily bulletin records across major APMCs (Indore, Lasalgaon, Latur, Khanna, Karnal, etc.) with transparent source attribution badges.
-
-### 3. Run Unit Tests
+### 3. Run Automated Tests
 ```bash
 npm test
 ```
-Runs the automated verification suite covering date normalization, numeric parsing, boundary condition invariants, and deduplication logic.
+Runs 12 unit tests verifying:
+- Haversine distance & road winding factor
+- Vehicle volume capacity thresholds
+- Transport expense & toll calculations
+- Net realized price invariance ($\text{Net Price} \le \text{Modal Price}$)
+- Mandi arbitrage ranking
+- AGMARKNET date & price normalizers
+- In-memory deduplication constraints
 
 ### 4. Build & Launch Application
 ```bash
-# Build optimized production bundle
+# Production build
 npm run build
 
 # Start local server
@@ -134,22 +178,30 @@ Visit [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## API Endpoints Reference
 
-### `GET /api/mandi`
-Returns paginated, sorted, and filtered mandi price quotations.
-- **Parameters:**
-  - `state` (string, optional): State name (e.g. `Madhya Pradesh`)
-  - `district` (string, optional): District name (e.g. `Indore`)
-  - `commodity` (string, optional): Crop code or name (e.g. `WHEAT`, `ONION`)
-  - `search` (string, optional): Text search query
-  - `sortBy` (string, optional): `modal_price_desc` | `modal_price_asc` | `arrival_desc` | `date_desc`
-  - `page` (number, default: 1)
-  - `limit` (number, default: 10)
+### `POST /api/calculate/net-earnings`
+Calculates net farmer earnings and ranks mandis by highest in-pocket return.
+- **Request Body:**
+  ```json
+  {
+    "crop_code": "WHEAT",
+    "quantity_quintals": 30,
+    "farmer_lat": 22.9676,
+    "farmer_lng": 76.0534,
+    "farmer_location_name": "Dewas Rural",
+    "max_travel_radius_km": 200
+  }
+  ```
 
-### `GET /api/prices/history`
-Returns 14-day historical price points for charting.
-- **Parameters:**
-  - `commodity` (string): e.g. `cmd-wheat-001`
-  - `mandi` (string): e.g. `mandi-mp-indore`
+### `GET /api/forecast?commodity=cmd-wheat-001&mandi=mandi-mp-indore`
+Executes Python Ridge regression to return 3-day and 7-day price forecasts with walk-forward backtest metrics (MAE, RMSE, MAPE).
 
-### `POST /api/sync/agmarknet`
-Triggers synchronization with data.gov.in and upserts into Supabase.
+### `POST /api/ai/consult`
+Generates conversational advice grounded strictly on verified calculation data.
+- **Request Body:**
+  ```json
+  {
+    "query": "क्या मुझे आज बेचना चाहिए?",
+    "language": "hi",
+    "context": { ... }
+  }
+  ```

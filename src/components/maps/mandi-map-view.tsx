@@ -168,3 +168,4 @@ export const MandiMapView: React.FC<MandiMapViewProps> = ({
 };
 
 export default MandiMapView;
+

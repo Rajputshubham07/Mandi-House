@@ -93,3 +93,4 @@ export interface HistoricalPricePoint {
   arrival_tonnes?: number;
   mandi_name: string;
 }
+

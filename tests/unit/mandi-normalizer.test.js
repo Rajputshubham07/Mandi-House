@@ -182,3 +182,4 @@ test('Deduplication logic prevents multiple entries for same mandi, commodity an
   assert.equal(deduped[0].variety, 'Lokwan');
   assert.equal(deduped[1].variety, 'Sharbati');
 });
+

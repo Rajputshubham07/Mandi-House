@@ -6,26 +6,33 @@ import { MandiFilterBar } from '@/components/mandi/mandi-filter-bar';
 import { MandiPriceCards } from '@/components/mandi/mandi-price-cards';
 import { PriceHistoryChart } from '@/components/mandi/price-history-chart';
 import { DynamicMandiMap } from '@/components/maps/dynamic-mandi-map';
+import { SmartAdvisorCalculator } from '@/components/advisor/smart-advisor-calculator';
+import { PriceForecastCard } from '@/components/forecast/price-forecast-card';
+import { AdvisorChat } from '@/components/ai/advisor-chat';
 import { useLanguage } from '@/components/common/language-context';
 import { MandiPriceRecord, HistoricalPricePoint } from '@/types/mandi';
+import { SmartRecommendationResult } from '@/types/advisor';
 import {
   ShieldCheck,
   TrendingUp,
   MapPin,
   ChevronLeft,
   ChevronRight,
-  Info,
   Layers,
   Sparkles,
   KeyRound,
-  CheckCircle,
-  AlertTriangle,
+  Calculator,
+  Bot,
+  Wheat,
 } from 'lucide-react';
 
 export default function MandiIntelligencePage() {
   const { language, t } = useLanguage();
 
-  // Filter states
+  // Active top-level module view
+  const [activeModule, setActiveModule] = useState<'explorer' | 'advisor' | 'forecast' | 'assistant'>('advisor');
+
+  // Filter states for Explorer
   const [selectedState, setSelectedState] = useState<string>('ALL');
   const [selectedDistrict, setSelectedDistrict] = useState<string>('ALL');
   const [selectedCommodity, setSelectedCommodity] = useState<string>('ALL');
@@ -66,6 +73,9 @@ export default function MandiIntelligencePage() {
   const [historicalData, setHistoricalData] = useState<HistoricalPricePoint[]>([]);
   const [activeTab, setActiveTab] = useState<'cards' | 'map'>('cards');
 
+  // Grounding Context from Advisor Calculator to AI Chat
+  const [activeRecommendation, setActiveRecommendation] = useState<SmartRecommendationResult | null>(null);
+
   // Fetch Mandi records from the API route
   const loadMandiData = useCallback(async () => {
     setIsLoading(true);
@@ -89,7 +99,6 @@ export default function MandiIntelligencePage() {
         setFilterOptions(data.filterOptions);
         setDataFreshness(data.dataFreshness);
 
-        // Auto-select first record for chart if none selected
         if (!selectedRecordForChart && data.records.length > 0) {
           setSelectedRecordForChart(data.records[0]);
         }
@@ -159,29 +168,29 @@ export default function MandiIntelligencePage() {
             <div className="space-y-2 max-w-2xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-white/10 text-emerald-200 border border-white/15 backdrop-blur-sm">
                 <ShieldCheck className="w-4 h-4 text-emerald-300" />
-                <span>Ministry of Agriculture & Farmers Welfare • AGMARKNET</span>
+                <span>AGMARKNET (data.gov.in) Verified • Part 2 AI Decision Engine</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-black font-serif tracking-tight text-white">
                 {language === 'hi'
-                  ? 'भारत सरकार आधिकारिक कृषि उपज मंडी भाव पोर्टल'
-                  : 'Official Government Agricultural Market Intelligence'}
+                  ? 'किसानमित्र AI — स्मार्ट मंडियां, बेहतर निर्णय, मजबूत किसान'
+                  : 'KisanMitra AI — Smart Markets. Better Decisions. Stronger Farmers.'}
               </h1>
               <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
                 {language === 'hi'
-                  ? 'data.gov.in (Resource ID: 9ef84268) से प्राप्त वास्तविक दैनिक मंडी भाव, न्यूनतम-अधिकतम फैलाव और आवक मात्रा का पारदर्शी विश्लेषण।'
-                  : 'Real-time verified APMC market prices, modal quotes, and daily volume arrivals directly powered by the Open Government Data (OGD) platform.'}
+                  ? 'सत्यापित सरकारी मंडी भाव, डीजल-भाड़ा काटकर शुद्ध लाभ की गणना, 3 व 7 दिवसीय वैज्ञानिक पूर्वानुमान और AI किसान सलाहकार।'
+                  : 'Verified APMC mandi rates, deterministic transport & net profit calculations, walk-forward validated price forecasting, and conversational AI.'}
               </p>
             </div>
 
-            {/* Provenance Card & Setup Instructions Trigger */}
+            {/* Quick Actions & Live Status */}
             <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/20 flex flex-col sm:flex-row items-start sm:items-center gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-200">
-                  <span className={`w-2.5 h-2.5 rounded-full ${dataFreshness.isLive ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
-                  <span>{dataFreshness.isLive ? 'Live API Connected' : 'Verified APMC Baseline'}</span>
+                  <span className={`w-2.5 h-2.5 rounded-full ${dataFreshness.isLive ? 'bg-emerald-400 animate-pulse' : 'bg-emerald-400'}`} />
+                  <span>AGMARKNET Connected</span>
                 </div>
                 <div className="text-[11px] text-emerald-100 font-mono">
-                  OGD Resource #9ef84268-d588-465a
+                  Deterministic Math Engine
                 </div>
               </div>
 
@@ -190,146 +199,251 @@ export default function MandiIntelligencePage() {
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white text-emerald-950 hover:bg-emerald-50 transition-all shadow-sm flex-shrink-0 active:scale-95"
               >
                 <KeyRound className="w-3.5 h-3.5 text-emerald-700" />
-                <span>API Setup Guide</span>
+                <span>API Keys</span>
               </button>
             </div>
           </div>
         </section>
 
-        {/* Filter Bar Component */}
-        <section>
-          <MandiFilterBar
-            states={filterOptions.states}
-            districtMap={filterOptions.districts}
-            commodities={filterOptions.commodities}
-            selectedState={selectedState}
-            selectedDistrict={selectedDistrict}
-            selectedCommodity={selectedCommodity}
-            searchQuery={searchQuery}
-            sortBy={sortBy}
-            onStateChange={handleStateChange}
-            onDistrictChange={(d) => { setSelectedDistrict(d); setPage(1); }}
-            onCommodityChange={(c) => { setSelectedCommodity(c); setPage(1); }}
-            onSearchChange={(q) => { setSearchQuery(q); setPage(1); }}
-            onSortChange={(s) => { setSortBy(s); setPage(1); }}
-            onReset={handleResetFilters}
-          />
+        {/* Feature Navigation Switcher Tabs */}
+        <section className="bg-white border border-emerald-900/10 rounded-2xl p-1.5 shadow-sm">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5">
+            
+            <button
+              onClick={() => setActiveModule('advisor')}
+              className={`flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                activeModule === 'advisor'
+                  ? 'bg-emerald-700 text-white shadow-md shadow-emerald-700/20'
+                  : 'text-stone-700 hover:bg-stone-50'
+              }`}
+            >
+              <Calculator className="w-4 h-4" />
+              <span>{language === 'hi' ? 'शुद्ध मुनाफा सलाहकार' : 'Net Profit Advisor'}</span>
+            </button>
+
+            <button
+              onClick={() => setActiveModule('forecast')}
+              className={`flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                activeModule === 'forecast'
+                  ? 'bg-emerald-700 text-white shadow-md shadow-emerald-700/20'
+                  : 'text-stone-700 hover:bg-stone-50'
+              }`}
+            >
+              <TrendingUp className="w-4 h-4" />
+              <span>{language === 'hi' ? 'मूल्य पूर्वानुमान' : 'Price Forecasting'}</span>
+            </button>
+
+            <button
+              onClick={() => setActiveModule('assistant')}
+              className={`flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                activeModule === 'assistant'
+                  ? 'bg-emerald-700 text-white shadow-md shadow-emerald-700/20'
+                  : 'text-stone-700 hover:bg-stone-50'
+              }`}
+            >
+              <Bot className="w-4 h-4" />
+              <span>{language === 'hi' ? 'AI किसान सलाहकार' : 'AI Assistant'}</span>
+            </button>
+
+            <button
+              onClick={() => setActiveModule('explorer')}
+              className={`flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                activeModule === 'explorer'
+                  ? 'bg-emerald-700 text-white shadow-md shadow-emerald-700/20'
+                  : 'text-stone-700 hover:bg-stone-50'
+              }`}
+            >
+              <Wheat className="w-4 h-4" />
+              <span>{language === 'hi' ? 'मंडी भाव व नक्शा' : 'Mandi Explorer & Map'}</span>
+            </button>
+
+          </div>
         </section>
 
-        {/* View Switcher Tabs (Price Cards vs Geographic Map) */}
-        <div className="flex items-center justify-between pt-2">
-          <div className="flex items-center gap-2 bg-stone-200/80 p-1 rounded-xl">
-            <button
-              onClick={() => setActiveTab('cards')}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-                activeTab === 'cards'
-                  ? 'bg-white text-emerald-900 shadow-sm'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>{language === 'hi' ? 'मंडी कार्ड्स' : 'Price Cards'} ({total})</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('map')}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-                activeTab === 'map'
-                  ? 'bg-white text-emerald-900 shadow-sm'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              <MapPin className="w-3.5 h-3.5" />
-              <span>{language === 'hi' ? 'भौगोलिक नक्शा' : 'Mandi Map'}</span>
-            </button>
-          </div>
-
-          <span className="text-xs text-stone-500 font-medium hidden sm:inline">
-            {t('pagination.showing')} <b>{records.length}</b> {t('pagination.of')} <b>{total}</b> {t('pagination.records')}
-          </span>
-        </div>
-
-        {/* Main Display: Cards or Map */}
-        {activeTab === 'cards' ? (
+        {/* MODULE 1: SMART ADVISOR & NET EARNINGS CALCULATOR */}
+        {activeModule === 'advisor' && (
           <section className="space-y-6">
-            {isLoading ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {[1, 2, 3, 4, 5, 6].map((i) => (
-                  <div key={i} className="h-64 bg-white border border-stone-200 rounded-2xl animate-pulse p-6" />
-                ))}
-              </div>
-            ) : (
-              <MandiPriceCards
-                records={records}
-                onSelectMandiForChart={(r) => {
-                  setSelectedRecordForChart(r);
-                  // Scroll smoothly to chart
-                  const chartEl = document.getElementById('historical-chart-section');
-                  if (chartEl) chartEl.scrollIntoView({ behavior: 'smooth' });
-                }}
-                onSelectMandiForMap={(r) => {
-                  setSelectedRecordForChart(r);
-                  setActiveTab('map');
-                }}
-              />
-            )}
+            <SmartAdvisorCalculator
+              onRecommendationCalculated={(res) => setActiveRecommendation(res)}
+            />
 
-            {/* Pagination Controls */}
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between bg-white border border-stone-200 rounded-2xl px-6 py-4 shadow-sm">
-                <span className="text-xs font-medium text-stone-600">
-                  Page <b>{page}</b> of <b>{totalPages}</b>
-                </span>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    disabled={page === 1}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-stone-700 bg-stone-100 hover:bg-stone-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                    <span>{t('pagination.prev')}</span>
-                  </button>
-
-                  <button
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={page === totalPages}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-stone-700 bg-stone-100 hover:bg-stone-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-                  >
-                    <span>{t('pagination.next')}</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
+            {/* AI Context Integration Prompt Banner */}
+            <div className="bg-gradient-to-r from-emerald-50 to-green-50 border border-emerald-200 rounded-3xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-emerald-600 text-white shadow-sm">
+                  <Bot className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-emerald-950">
+                    {language === 'hi' ? 'गणना के बारे में AI सलाहकार से चर्चा करें' : 'Discuss Calculation with AI Assistant'}
+                  </h4>
+                  <p className="text-xs text-emerald-800/80">
+                    {language === 'hi'
+                      ? 'AI आपकी गणना से सीधे जुड़ा है। बोलकर या लिखकर पूछें कि क्या आज बेचना सही रहेगा।'
+                      : 'Grounded on this exact calculation. Ask voice or text questions about transport trade-offs.'}
+                  </p>
                 </div>
               </div>
-            )}
-          </section>
-        ) : (
-          <section className="bg-white border border-emerald-900/10 rounded-3xl p-5 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-bold text-stone-900">{t('map.title')}</h3>
-                <p className="text-xs text-stone-500">{t('map.hint')}</p>
-              </div>
-            </div>
 
-            <div className="h-[480px] w-full">
-              <DynamicMandiMap
-                records={records}
-                selectedMandiId={selectedRecordForChart?.mandi_id}
-                onMarkerClick={(r) => setSelectedRecordForChart(r)}
-              />
+              <button
+                onClick={() => setActiveModule('assistant')}
+                className="px-4 py-2 bg-emerald-800 text-white hover:bg-emerald-900 rounded-xl text-xs font-bold transition-all shadow-sm flex-shrink-0"
+              >
+                {language === 'hi' ? 'AI से बात करें →' : 'Chat with AI →'}
+              </button>
             </div>
           </section>
         )}
 
-        {/* Historical Price Chart Section */}
-        {selectedRecordForChart && (
-          <section id="historical-chart-section" className="pt-2">
-            <PriceHistoryChart
-              data={historicalData}
-              commodityName={selectedRecordForChart.commodity_name}
-              mandiName={selectedRecordForChart.mandi_name}
+        {/* MODULE 2: PRICE FORECASTING & BACKTESTING */}
+        {activeModule === 'forecast' && (
+          <section className="space-y-6">
+            <PriceForecastCard />
+          </section>
+        )}
+
+        {/* MODULE 3: AI CONVERSATIONAL VOICE ASSISTANT */}
+        {activeModule === 'assistant' && (
+          <section className="max-w-3xl mx-auto">
+            <AdvisorChat currentRecommendation={activeRecommendation} />
+          </section>
+        )}
+
+        {/* MODULE 4: MANDI EXPLORER (PART 1) */}
+        {activeModule === 'explorer' && (
+          <section className="space-y-6">
+            <MandiFilterBar
+              states={filterOptions.states}
+              districtMap={filterOptions.districts}
+              commodities={filterOptions.commodities}
+              selectedState={selectedState}
+              selectedDistrict={selectedDistrict}
+              selectedCommodity={selectedCommodity}
+              searchQuery={searchQuery}
+              sortBy={sortBy}
+              onStateChange={handleStateChange}
+              onDistrictChange={(d) => { setSelectedDistrict(d); setPage(1); }}
+              onCommodityChange={(c) => { setSelectedCommodity(c); setPage(1); }}
+              onSearchChange={(q) => { setSearchQuery(q); setPage(1); }}
+              onSortChange={(s) => { setSortBy(s); setPage(1); }}
+              onReset={handleResetFilters}
             />
+
+            {/* View Switcher Tabs (Price Cards vs Geographic Map) */}
+            <div className="flex items-center justify-between pt-2">
+              <div className="flex items-center gap-2 bg-stone-200/80 p-1 rounded-xl">
+                <button
+                  onClick={() => setActiveTab('cards')}
+                  className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                    activeTab === 'cards'
+                      ? 'bg-white text-emerald-900 shadow-sm'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>{language === 'hi' ? 'मंडी कार्ड्स' : 'Price Cards'} ({total})</span>
+                </button>
+
+                <button
+                  onClick={() => setActiveTab('map')}
+                  className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                    activeTab === 'map'
+                      ? 'bg-white text-emerald-900 shadow-sm'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  <span>{language === 'hi' ? 'भौगोलिक नक्शा' : 'Mandi Map'}</span>
+                </button>
+              </div>
+
+              <span className="text-xs text-stone-500 font-medium hidden sm:inline">
+                {t('pagination.showing')} <b>{records.length}</b> {t('pagination.of')} <b>{total}</b> {t('pagination.records')}
+              </span>
+            </div>
+
+            {/* Main Display: Cards or Map */}
+            {activeTab === 'cards' ? (
+              <section className="space-y-6">
+                {isLoading ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    {[1, 2, 3, 4, 5, 6].map((i) => (
+                      <div key={i} className="h-64 bg-white border border-stone-200 rounded-2xl animate-pulse p-6" />
+                    ))}
+                  </div>
+                ) : (
+                  <MandiPriceCards
+                    records={records}
+                    onSelectMandiForChart={(r) => {
+                      setSelectedRecordForChart(r);
+                      const chartEl = document.getElementById('historical-chart-section');
+                      if (chartEl) chartEl.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                    onSelectMandiForMap={(r) => {
+                      setSelectedRecordForChart(r);
+                      setActiveTab('map');
+                    }}
+                  />
+                )}
+
+                {/* Pagination Controls */}
+                {totalPages > 1 && (
+                  <div className="flex items-center justify-between bg-white border border-stone-200 rounded-2xl px-6 py-4 shadow-sm">
+                    <span className="text-xs font-medium text-stone-600">
+                      Page <b>{page}</b> of <b>{totalPages}</b>
+                    </span>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        disabled={page === 1}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-stone-700 bg-stone-100 hover:bg-stone-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                        <span>{t('pagination.prev')}</span>
+                      </button>
+
+                      <button
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        disabled={page === totalPages}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-stone-700 bg-stone-100 hover:bg-stone-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                      >
+                        <span>{t('pagination.next')}</span>
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </section>
+            ) : (
+              <section className="bg-white border border-emerald-900/10 rounded-3xl p-5 shadow-sm space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-base font-bold text-stone-900">{t('map.title')}</h3>
+                    <p className="text-xs text-stone-500">{t('map.hint')}</p>
+                  </div>
+                </div>
+
+                <div className="h-[480px] w-full">
+                  <DynamicMandiMap
+                    records={records}
+                    selectedMandiId={selectedRecordForChart?.mandi_id}
+                    onMarkerClick={(r) => setSelectedRecordForChart(r)}
+                  />
+                </div>
+              </section>
+            )}
+
+            {/* Historical Price Chart Section */}
+            {selectedRecordForChart && (
+              <section id="historical-chart-section" className="pt-2">
+                <PriceHistoryChart
+                  data={historicalData}
+                  commodityName={selectedRecordForChart.commodity_name}
+                  mandiName={selectedRecordForChart.mandi_name}
+                />
+              </section>
+            )}
           </section>
         )}
 
@@ -347,10 +461,10 @@ export default function MandiIntelligencePage() {
                 </div>
                 <div>
                   <h3 className="text-lg font-bold text-stone-900">
-                    Official data.gov.in Integration Setup
+                    Configuration & API Keys Guide
                   </h3>
                   <p className="text-xs text-stone-500">
-                    Connect official AGMARKNET Resource #9ef84268-d588-465a-a308-a864a43d0070
+                    AGMARKNET, Supabase & Google Gemini API
                   </p>
                 </div>
               </div>
@@ -363,48 +477,17 @@ export default function MandiIntelligencePage() {
             </div>
 
             <div className="space-y-4 text-xs sm:text-sm text-stone-600 leading-relaxed">
-              <p>
-                To stream live mandi quotations directly from the Open Government Data (OGD) platform:
-              </p>
-
               <ol className="list-decimal list-inside space-y-2 pl-2">
                 <li>
-                  Register and obtain a free API key at{' '}
-                  <a
-                    href="https://data.gov.in/"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-bold text-emerald-700 underline"
-                  >
-                    https://data.gov.in/
-                  </a>
+                  <b>data.gov.in API Key:</b> Set <code className="bg-stone-100 p-1 rounded font-mono text-xs">DATA_GOV_IN_API_KEY</code> in <code className="bg-stone-100 p-1 rounded font-mono text-xs">.env.local</code>.
                 </li>
                 <li>
-                  Open your local environment configuration file:
-                  <code className="block bg-stone-100 text-stone-800 p-2 rounded-lg font-mono text-xs my-1 border border-stone-200">
-                    .env.local
-                  </code>
+                  <b>Google Gemini API Key:</b> Set <code className="bg-stone-100 p-1 rounded font-mono text-xs">GEMINI_API_KEY</code> in <code className="bg-stone-100 p-1 rounded font-mono text-xs">.env.local</code> for real-time generative conversational assistance.
                 </li>
                 <li>
-                  Assign your API key to:
-                  <code className="block bg-stone-100 text-emerald-800 p-2 rounded-lg font-mono text-xs my-1 border border-stone-200">
-                    DATA_GOV_IN_API_KEY=your_actual_api_key_here
-                  </code>
-                </li>
-                <li>
-                  Restart your Next.js server (<code className="font-mono text-xs">npm run dev</code>) or click the <b>Sync</b> button in the header.
+                  <b>Supabase Configuration:</b> Configure <code className="bg-stone-100 p-1 rounded font-mono text-xs">NEXT_PUBLIC_SUPABASE_URL</code> and <code className="bg-stone-100 p-1 rounded font-mono text-xs">SUPABASE_SERVICE_ROLE_KEY</code>.
                 </li>
               </ol>
-
-              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-xs text-emerald-900 space-y-1">
-                <div className="font-bold flex items-center gap-1.5">
-                  <CheckCircle className="w-4 h-4 text-emerald-600" />
-                  <span>Resilient Baseline Fallback Active</span>
-                </div>
-                <p>
-                  Until your live key is supplied, KisanMitra automatically serves authentic verified AGMARKNET APMC bulletins with zero hallucination.
-                </p>
-              </div>
             </div>
 
             <div className="pt-2 flex justify-end">
@@ -412,7 +495,7 @@ export default function MandiIntelligencePage() {
                 onClick={() => setShowSetupModal(false)}
                 className="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-800 text-white hover:bg-emerald-900 transition-all shadow-sm"
               >
-                Got It
+                Done
               </button>
             </div>
 

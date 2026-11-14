@@ -145,3 +145,4 @@ LANGUAGE sql STABLE AS $$
         )) <= radius_km
     ORDER BY distance_km ASC;
 $$;
+
