@@ -1,16 +1,33 @@
-const { GoogleGenerativeAI } = require('@google/generative-ai');
+const fs = require('fs');
+const { GoogleGenAI } = require('@google/genai');
 
-const apiKey = 'AQ.Ab8RN6lg-ajnfbB6hMegQWK07IuK8ZsRtfMIzZ4WMmh8u2-ieA';
+function getApiKey() {
+  if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY;
+  if (fs.existsSync('.env.local')) {
+    const lines = fs.readFileSync('.env.local', 'utf8').split('\n');
+    for (const line of lines) {
+      if (line.startsWith('GEMINI_API_KEY=')) {
+        return line.split('=')[1].trim();
+      }
+    }
+  }
+  return '';
+}
+
+const apiKey = getApiKey();
 
 async function testGemini() {
-  console.log('Testing Gemini API key...');
+  console.log('Testing Gemini API with @google/genai SDK...');
   try {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-    const result = await model.generateContent('Say "KisanMitra AI Gemini is connected!" in Hindi and English.');
+    const ai = new GoogleGenAI({ apiKey });
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.0-flash',
+      contents: 'Say "KisanMitra AI Gemini is connected!" in Hindi and English.',
+    });
     console.log('Gemini API Success!');
-    console.log('Response:', result.response.text());
+    console.log('Response:', response.text);
   } catch (err) {
+    console.error('Gemini API call status:', err.status || err.statusCode || 'N/A');
     console.error('Gemini API call error:', err.message);
   }
 }

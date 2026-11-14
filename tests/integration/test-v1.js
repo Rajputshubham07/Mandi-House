@@ -1,23 +1,34 @@
-const https = require('https');
+const fs = require('fs');
 
-const key = 'AQ.Ab8RN6lg-ajnfbB6hMegQWK07IuK8ZsRtfMIzZ4WMmh8u2-ieA';
+function getApiKey() {
+  if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY;
+  if (fs.existsSync('.env.local')) {
+    const lines = fs.readFileSync('.env.local', 'utf8').split('\n');
+    for (const line of lines) {
+      if (line.startsWith('GEMINI_API_KEY=')) {
+        return line.split('=')[1].trim();
+      }
+    }
+  }
+  return '';
+}
 
-function testV1() {
+const key = getApiKey();
+
+async function testV1() {
   const postData = JSON.stringify({
     contents: [{ parts: [{ text: "Hello" }] }]
   });
 
-  const url = `https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${key}`;
-  const req = https.request(url, {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' }
-  }, (res) => {
-    let d = '';
-    res.on('data', c => d += c);
-    res.on('end', () => console.log('v1 Status:', res.statusCode, 'Data:', d.slice(0, 200)));
+    headers: { 'Content-Type': 'application/json' },
+    body: postData
   });
-  req.write(postData);
-  req.end();
+
+  console.log('v1beta Status:', res.status);
+  const data = await res.json();
+  console.log('Data:', JSON.stringify(data).slice(0, 300));
 }
 
 testV1();

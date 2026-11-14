@@ -1,43 +1,37 @@
-const https = require('https');
+const fs = require('fs');
 
-const key = 'AQ.Ab8RN6lg-ajnfbB6hMegQWK07IuK8ZsRtfMIzZ4WMmh8u2-ieA';
-
-function testBearer() {
-  return new Promise((resolve) => {
-    const postData = JSON.stringify({
-      contents: [{ parts: [{ text: "Hello" }] }]
-    });
-
-    const options = {
-      hostname: 'generativelanguage.googleapis.com',
-      port: 443,
-      path: '/v1beta/models/gemini-1.5-flash:generateContent',
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${key}`,
-        'Content-Length': Buffer.byteLength(postData)
+function getApiKey() {
+  if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY;
+  if (fs.existsSync('.env.local')) {
+    const lines = fs.readFileSync('.env.local', 'utf8').split('\n');
+    for (const line of lines) {
+      if (line.startsWith('GEMINI_API_KEY=')) {
+        return line.split('=')[1].trim();
       }
-    };
+    }
+  }
+  return '';
+}
 
-    const req = https.request(options, (res) => {
-      let data = '';
-      res.on('data', chunk => data += chunk);
-      res.on('end', () => {
-        console.log('Bearer test status:', res.statusCode);
-        console.log('Bearer test response:', data.slice(0, 300));
-        resolve();
-      });
-    });
+const key = getApiKey();
 
-    req.on('error', (e) => {
-      console.error('Request error:', e);
-      resolve();
-    });
-
-    req.write(postData);
-    req.end();
+async function testBearer() {
+  const postData = JSON.stringify({
+    contents: [{ parts: [{ text: "Hello" }] }]
   });
+
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${key}`
+    },
+    body: postData
+  });
+
+  console.log('Bearer test status:', res.status);
+  const data = await res.json();
+  console.log('Bearer test response:', JSON.stringify(data).slice(0, 300));
 }
 
 testBearer();
