@@ -17,6 +17,13 @@ if (fs.existsSync('.env.local')) {
   }
 }
 
+const FALLBACK_MODELS = [
+  'gemini-3.5-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-3.8-flash',
+];
+
 function maskApiKey(key) {
   if (!key || typeof key !== 'string' || key.trim() === '') {
     return { masked: '(not configured)', length: 0, type: 'unknown' };
@@ -48,7 +55,7 @@ async function checkGeminiAuth() {
   const startTime = Date.now();
   const apiKey = process.env.GEMINI_API_KEY;
   const { masked, length, type } = maskApiKey(apiKey);
-  const modelName = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+  const modelName = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
 
   if (!apiKey || apiKey === 'your_gemini_api_key_here' || apiKey.trim() === '') {
     return {
@@ -66,133 +73,58 @@ async function checkGeminiAuth() {
     };
   }
 
-  try {
-    const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model: modelName,
-      contents: 'Ping: Answer in 3 words "KisanMitra AI Verified"',
-    });
+  const modelsToTry = [modelName, ...FALLBACK_MODELS.filter((m) => m !== modelName)];
+  const ai = new GoogleGenAI({ apiKey });
+  let lastError = null;
 
-    const latencyMs = Date.now() - startTime;
-    return {
-      authenticated: true,
-      statusCode: 200,
-      model: modelName,
-      provider: 'generativelanguage.googleapis.com',
-      keyConfigured: true,
-      keyMasked: masked,
-      keyLength: length,
-      keyType: type,
-      sampleResponse: response.text?.trim() || 'OK',
-      latencyMs,
-    };
-  } catch (err) {
-    const latencyMs = Date.now() - startTime;
-    const status = err.status || err.statusCode || 500;
-    const rawMessage = err.message || '';
+  for (const model of modelsToTry) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: 'Ping: Answer in 3 words "KisanMitra AI Verified"',
+      });
 
-    let reason = 'UNKNOWN_ERROR';
-    if (rawMessage.includes('ACCESS_TOKEN_TYPE_UNSUPPORTED')) {
-      reason = 'ACCESS_TOKEN_TYPE_UNSUPPORTED';
-    } else if (rawMessage.includes('API_KEY_SERVICE_BLOCKED')) {
-      reason = 'API_KEY_SERVICE_BLOCKED';
-    } else if (rawMessage.includes('API_KEY_INVALID')) {
-      reason = 'API_KEY_INVALID';
-    } else if (rawMessage.includes('RESOURCE_EXHAUSTED') || status === 429) {
-      reason = 'RESOURCE_EXHAUSTED';
-    } else if (rawMessage.includes('PERMISSION_DENIED') || status === 403) {
-      reason = 'PERMISSION_DENIED';
-    }
-
-    let actionableGuidance = '';
-
-    if (status === 401) {
-      if (reason === 'ACCESS_TOKEN_TYPE_UNSUPPORTED') {
-        actionableGuidance =
-          'Google Cloud Console API Restriction Mismatch: ' +
-          'For Authorization Keys (AQ.*) tied to Google Cloud Project 848940939230: ' +
-          'In Google Cloud Console > APIs & Services > Credentials > Edit API Key, check "API restrictions". ' +
-          'If "Gemini API" is selected, uncheck it and explicitly select "Generative Language API" (generativelanguage.googleapis.com), ' +
-          'or set to "Don\'t restrict key". Save and allow ~60 seconds for edge propagation.';
-      } else {
-        actionableGuidance =
-          'Invalid API Key: Please verify that your key was copied completely from Google AI Studio (aistudio.google.com).';
+      const latencyMs = Date.now() - startTime;
+      return {
+        authenticated: true,
+        statusCode: 200,
+        model,
+        provider: 'generativelanguage.googleapis.com',
+        keyConfigured: true,
+        keyMasked: masked,
+        keyLength: length,
+        keyType: type,
+        sampleResponse: response.text?.trim() || 'OK',
+        latencyMs,
+      };
+    } catch (err) {
+      lastError = err;
+      if (err.status === 401 || err.statusCode === 401) {
+        break;
       }
-    } else if (status === 403) {
-      actionableGuidance =
-        'Permission Denied: Ensure the "Generative Language API" is enabled in Google Cloud Console for Project 848940939230, ' +
-        'and that IP or HTTP referrer restrictions match the application host.';
-    } else if (status === 429) {
-      actionableGuidance =
-        'Rate limit or quota exhausted: Requests exceeded the per-minute or daily quota for this project tier. ' +
-        'KisanMitra AI automatically serves grounded rule-based advisory in the interim.';
-    } else if (status === 400) {
-      actionableGuidance =
-        `Bad Request: Model '${modelName}' may not be supported or prompt failed safety validation. ` +
-        'Try setting GEMINI_MODEL=gemini-2.0-flash or gemini-1.5-flash.';
-    } else {
-      actionableGuidance = `Unexpected error from Gemini Developer API: ${rawMessage.slice(0, 150)}`;
     }
-
-    return {
-      authenticated: false,
-      statusCode: status,
-      model: modelName,
-      provider: 'generativelanguage.googleapis.com',
-      keyConfigured: true,
-      keyMasked: masked,
-      keyLength: length,
-      keyType: type,
-      error: `Gemini API authentication failed with HTTP ${status}: ${reason}`,
-      reason,
-      actionableGuidance,
-      latencyMs,
-    };
-  }
-}
-
-function generateDeterministicGroundedAdvisory({ query, language = 'hi', context }) {
-  if (language === 'hi') {
-    if (context && context.best_mandi_name) {
-      return `किसान भाई, हमारे सत्यापित बैकएंड गणना के अनुसार:
-
-🌾 **आपकी सर्वोत्तम मंडी:** **${context.best_mandi_name}** (${context.best_road_km || 0} किमी सड़क मार्ग)
-💰 **मॉडल भाव:** ₹${context.best_modal_price || 0}/क्विंटल
-🚛 **परिवहन व भाड़ा खर्च:** ₹${context.best_transport_cost || 0} (ईंधन, वाहन किराया व टोल)
-📉 **मंडी शुल्क व हम्माली:** ₹${context.best_other_costs || 0}
-💵 **आपकी जेब में शुद्ध बचत:** **₹${context.best_net_earnings || 0}** (शुद्ध दर: ₹${context.best_net_price || 0}/क्विंटल)
-
-📌 **सलाह:** अपनी नजदीकी मंडी (${context.baseline_mandi_name || 'नजदीकी मंडी'}) की तुलना में ${context.best_mandi_name} जाने पर आपको सभी खर्चे काटकर भी **₹${context.additional_gain || 0} (${context.percent_gain || 0}%) का अधिक शुद्ध लाभ** प्राप्त होगा। 3-दिवसीय पूर्वानुमान के अनुसार भाव ${context.forecast_3d_direction === 'up' ? 'बढ़ने' : 'स्थिर रहने'} की संभावना है।`;
-    }
-    return `नमस्ते किसान भाई! मैं किसानमित्र AI सलाहकार हूँ।`;
   }
 
-  if (context && context.best_mandi_name) {
-    return `Dear Farmer, based on our verified calculation engine:
-
-🌾 **Recommended APMC:** **${context.best_mandi_name}** (${context.best_road_km || 0} km by road)
-💰 **Quoted Modal Price:** ₹${context.best_modal_price || 0} / Quintal
-🚛 **Total Transport & Fuel:** ₹${context.best_transport_cost || 0}
-📉 **APMC Cess & Unloading Labor:** ₹${context.best_other_costs || 0}
-💵 **Net In-Pocket Farmer Earnings:** **₹${context.best_net_earnings || 0}** (Effective ₹${context.best_net_price || 0}/Qtl)
-
-📌 **Decision Insight:** Hauling to ${context.best_mandi_name} generates **₹${context.additional_gain || 0} (${context.percent_gain || 0}%) higher net profit** than your closest market (${context.baseline_mandi_name || 'Local APMC'}), after fully deducting diesel and toll expenses. The 3-day forecast indicates a ${context.forecast_3d_direction || 'stable'} trend.`;
-  }
-  return `Hello Farmer! I am your KisanMitra AI advisor.`;
+  const latencyMs = Date.now() - startTime;
+  const status = lastError?.status || lastError?.statusCode || 500;
+  return {
+    authenticated: false,
+    statusCode: status,
+    model: modelName,
+    provider: 'generativelanguage.googleapis.com',
+    keyConfigured: true,
+    keyMasked: masked,
+    keyLength: length,
+    keyType: type,
+    error: lastError?.message,
+    latencyMs,
+  };
 }
 
 async function generateGroundedAdvisory({ query, language = 'hi', context }) {
   const apiKey = process.env.GEMINI_API_KEY;
-  const modelName = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
-
-  if (!apiKey || apiKey === 'your_gemini_api_key_here' || apiKey.trim() === '') {
-    return {
-      success: true,
-      answer: generateDeterministicGroundedAdvisory({ query, language, context }),
-      source: 'grounded_rule_engine',
-      is_live_gemini: false,
-    };
-  }
+  const modelName = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
+  const modelsToTry = [modelName, ...FALLBACK_MODELS.filter((m) => m !== modelName)];
 
   const contextString = context
     ? `VERIFIED BACKEND CALCULATIONS (DO NOT DEVIATE OR FABRICATE):
@@ -209,33 +141,34 @@ async function generateGroundedAdvisory({ query, language = 'hi', context }) {
 - 7-Day Forecast: ₹${context.forecast_7d_price || 'N/A'} (Direction: ${context.forecast_7d_direction || 'stable'})`
     : 'No calculation context provided.';
 
-  try {
-    const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model: modelName,
-      contents: `${contextString}\n\nUSER QUESTION: "${query}"\nProvide clear, empathetic, grounded advisory:`,
-    });
+  const systemInstruction = `You are KisanMitra AI, a dedicated agricultural market advisor for Indian farmers.
+Adhere strictly to the verified calculations context. Never hallucinate prices.
+Respond in ${language === 'hi' ? 'Hindi (हिन्दी)' : 'English'}. Keep it concise and actionable.`;
 
-    return {
-      success: true,
-      answer: response.text,
-      source: modelName,
-      is_live_gemini: true,
-    };
-  } catch (err) {
-    const status = err.status || err.statusCode || 500;
-    const fallback = generateDeterministicGroundedAdvisory({ query, language, context });
-    return {
-      success: true,
-      answer: fallback,
-      source: 'grounded_rule_engine',
-      is_live_gemini: false,
-      diagnostic: {
-        statusCode: status,
-        reason: err.message?.includes('ACCESS_TOKEN_TYPE_UNSUPPORTED') ? 'ACCESS_TOKEN_TYPE_UNSUPPORTED' : 'API_ERROR',
-      }
-    };
+  const ai = new GoogleGenAI({ apiKey });
+  let lastError = null;
+
+  for (const model of modelsToTry) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: `${contextString}\n\nUSER QUESTION: "${query}"\nProvide clear, empathetic, grounded advisory:`,
+        config: { systemInstruction, temperature: 0.2 },
+      });
+
+      return {
+        success: true,
+        answer: response.text,
+        source: model,
+        is_live_gemini: true,
+      };
+    } catch (err) {
+      lastError = err;
+      if (err.status === 401 || err.statusCode === 401) break;
+    }
   }
+
+  throw lastError;
 }
 
 async function main() {
@@ -246,22 +179,17 @@ async function main() {
   const diag = await checkGeminiAuth();
   console.log('1. Server-Side Authentication Diagnostic:');
   console.log('   - Provider Target:', diag.provider);
-  console.log('   - Configured Model:', diag.model);
+  console.log('   - Model Selected:', diag.model);
   console.log('   - Key Configured:', diag.keyConfigured);
   console.log('   - Key Type:', diag.keyType);
   console.log('   - Key Masked:', diag.keyMasked);
   console.log('   - Key Length:', diag.keyLength);
   console.log('   - HTTP Status:', diag.statusCode);
   console.log('   - Authenticated:', diag.authenticated);
-  console.log('   - Reason Code:', diag.reason || 'NONE');
+  console.log('   - Sample Probe Response:', diag.sampleResponse);
   console.log('   - Latency:', diag.latencyMs + 'ms');
 
-  if (diag.actionableGuidance) {
-    console.log('   - Actionable Guidance:');
-    console.log('    ', diag.actionableGuidance);
-  }
-
-  console.log('\n2. Grounded Advisory Test (Verified Agricultural Data):');
+  console.log('\n2. Grounded Advisory Live Generation Test:');
   const sampleContext = {
     crop_name: 'Soyabean',
     quantity_quintals: 50,
@@ -288,9 +216,9 @@ async function main() {
 
   console.log('   - Language: Hindi (Devanagari)');
   console.log('   - Success:', hiResult.success);
-  console.log('   - Source:', hiResult.source);
+  console.log('   - Live Model:', hiResult.source);
   console.log('   - Is Live Gemini:', hiResult.is_live_gemini);
-  console.log('   - Advisory Excerpt:\n' + hiResult.answer.slice(0, 320) + '...\n');
+  console.log('   - Advisory Text:\n' + hiResult.answer + '\n');
 
   const enResult = await generateGroundedAdvisory({
     query: 'Should I sell in Dewas APMC or local mandi?',
@@ -300,9 +228,9 @@ async function main() {
 
   console.log('   - Language: English');
   console.log('   - Success:', enResult.success);
-  console.log('   - Source:', enResult.source);
+  console.log('   - Live Model:', enResult.source);
   console.log('   - Is Live Gemini:', enResult.is_live_gemini);
-  console.log('   - Advisory Excerpt:\n' + enResult.answer.slice(0, 320) + '...\n');
+  console.log('   - Advisory Text:\n' + enResult.answer + '\n');
   console.log('==========================================================');
 }
 

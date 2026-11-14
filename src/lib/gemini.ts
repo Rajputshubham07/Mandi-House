@@ -92,8 +92,15 @@ export function maskApiKey(key: string | undefined): { masked: string; length: n
  * Do not assume a single static model is the only one available.
  */
 export function getConfiguredModel(): string {
-  return process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+  return process.env.GEMINI_MODEL || 'gemini-3.5-flash';
 }
+
+export const FALLBACK_MODELS = [
+  'gemini-3.5-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-3.8-flash',
+];
 
 /**
  * Safe server-side diagnostic: verifies authentication with the Gemini Developer API
@@ -124,24 +131,39 @@ export async function checkGeminiAuth(): Promise<GeminiAuthDiagnostic> {
   try {
     // Official @google/genai SDK targeting Gemini Developer API (generativelanguage.googleapis.com)
     const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model: modelName,
-      contents: 'Ping: Answer in 3 words "KisanMitra AI Verified"',
-    });
+    const modelsToTry = [modelName, ...FALLBACK_MODELS.filter((m) => m !== modelName)];
+    let lastError: any = null;
 
-    const latencyMs = Date.now() - startTime;
-    return {
-      authenticated: true,
-      statusCode: 200,
-      model: modelName,
-      provider: 'generativelanguage.googleapis.com',
-      keyConfigured: true,
-      keyMasked: masked,
-      keyLength: length,
-      keyType: type,
-      sampleResponse: response.text?.trim() || 'OK',
-      latencyMs,
-    };
+    for (const model of modelsToTry) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: 'Ping: Answer in 3 words "KisanMitra AI Verified"',
+        });
+
+        const latencyMs = Date.now() - startTime;
+        return {
+          authenticated: true,
+          statusCode: 200,
+          model,
+          provider: 'generativelanguage.googleapis.com',
+          keyConfigured: true,
+          keyMasked: masked,
+          keyLength: length,
+          keyType: type,
+          sampleResponse: response.text?.trim() || 'OK',
+          latencyMs,
+        };
+      } catch (err: any) {
+        lastError = err;
+        // If 401 unauthenticated, break immediately (credential issue, not model issue)
+        if (err.status === 401 || err.statusCode === 401) {
+          break;
+        }
+      }
+    }
+
+    throw lastError;
   } catch (err: any) {
     const latencyMs = Date.now() - startTime;
     const status = err.status || err.statusCode || 500;
@@ -313,26 +335,38 @@ Provide an empathetic, clear, grounded response:`;
 
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model: modelName,
-      contents: prompt,
-      config: {
-        systemInstruction,
-        temperature: 0.2, // Low temperature for high factual adherence
-      },
-    });
+    const modelsToTry = [modelName, ...FALLBACK_MODELS.filter((m) => m !== modelName)];
+    let lastError: any = null;
 
-    const text = response.text || '';
-    if (!text) {
-      throw new Error('Empty response received from Gemini model');
+    for (const model of modelsToTry) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            systemInstruction,
+            temperature: 0.2, // Low temperature for high factual adherence
+          },
+        });
+
+        const text = response.text || '';
+        if (text) {
+          return {
+            success: true,
+            answer: text,
+            source: model,
+            is_live_gemini: true,
+          };
+        }
+      } catch (err: any) {
+        lastError = err;
+        if (err.status === 401 || err.statusCode === 401) {
+          break;
+        }
+      }
     }
 
-    return {
-      success: true,
-      answer: text,
-      source: modelName,
-      is_live_gemini: true,
-    };
+    throw lastError || new Error('Empty response received from Gemini model');
   } catch (err: any) {
     const status = err.status || err.statusCode || 500;
     const msg = err.message || '';
@@ -371,3 +405,4 @@ Provide an empathetic, clear, grounded response:`;
     };
   }
 }
+
