@@ -1,0 +1,13 @@
+{
+  "framework": "nextjs",
+  "crons": [
+    {
+      "path": "/api/sync/agmarknet",
+      "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/sync/agmarknet",
+      "schedule": "0 13 * * *"
+    }
+  ]
+}

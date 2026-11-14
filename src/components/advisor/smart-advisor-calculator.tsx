@@ -399,3 +399,4 @@ export const SmartAdvisorCalculator: React.FC<AdvisorCalculatorProps> = ({
     </div>
   );
 };
+

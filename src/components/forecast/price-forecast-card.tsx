@@ -255,3 +255,4 @@ export const PriceForecastCard: React.FC<ForecastCardProps> = ({
     </div>
   );
 };
+

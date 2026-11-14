@@ -9,6 +9,11 @@ import { DynamicMandiMap } from '@/components/maps/dynamic-mandi-map';
 import { SmartAdvisorCalculator } from '@/components/advisor/smart-advisor-calculator';
 import { PriceForecastCard } from '@/components/forecast/price-forecast-card';
 import { AdvisorChat } from '@/components/ai/advisor-chat';
+import { ProduceListingFeed } from '@/components/marketplace/produce-listing-feed';
+import { BuyerRequirementsBoard } from '@/components/marketplace/buyer-requirements-board';
+import { FPOGroupSelling } from '@/components/marketplace/fpo-group-selling';
+import { PriceAlertsManager } from '@/components/alerts/price-alerts-manager';
+import { AdminDashboardView } from '@/components/admin/admin-dashboard-view';
 import { useLanguage } from '@/components/common/language-context';
 import { MandiPriceRecord, HistoricalPricePoint } from '@/types/mandi';
 import { SmartRecommendationResult } from '@/types/advisor';
@@ -24,15 +29,24 @@ import {
   Calculator,
   Bot,
   Wheat,
+  ShoppingBag,
+  Users,
+  Bell,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 export default function MandiIntelligencePage() {
-  const { language, t } = useLanguage();
+  const { language } = useLanguage();
 
-  // Active top-level module view
-  const [activeModule, setActiveModule] = useState<'explorer' | 'advisor' | 'forecast' | 'assistant'>('advisor');
+  // Active top-level module view across all 3 Parts
+  const [activeModule, setActiveModule] = useState<
+    'advisor' | 'forecast' | 'assistant' | 'explorer' | 'marketplace' | 'fpo' | 'alerts' | 'admin'
+  >('advisor');
 
-  // Filter states for Explorer
+  // Sub-tab for marketplace (Farmer Listings vs Buyer Demands)
+  const [marketplaceSubTab, setMarketplaceSubTab] = useState<'listings' | 'demands'>('listings');
+
+  // Filter states for Explorer (Part 1)
   const [selectedState, setSelectedState] = useState<string>('ALL');
   const [selectedDistrict, setSelectedDistrict] = useState<string>('ALL');
   const [selectedCommodity, setSelectedCommodity] = useState<string>('ALL');
@@ -168,17 +182,17 @@ export default function MandiIntelligencePage() {
             <div className="space-y-2 max-w-2xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-white/10 text-emerald-200 border border-white/15 backdrop-blur-sm">
                 <ShieldCheck className="w-4 h-4 text-emerald-300" />
-                <span>AGMARKNET (data.gov.in) Verified • Part 2 AI Decision Engine</span>
+                <span>AGMARKNET (data.gov.in) Verified • Production Platform</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-black font-serif tracking-tight text-white">
                 {language === 'hi'
-                  ? 'किसानमित्र AI — स्मार्ट मंडियां, बेहतर निर्णय, मजबूत किसान'
+                  ? 'किसानमित्र AI — स्मार्ट मंडियां. बेहतर निर्णय. सशक्त किसान.'
                   : 'KisanMitra AI — Smart Markets. Better Decisions. Stronger Farmers.'}
               </h1>
               <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
                 {language === 'hi'
-                  ? 'सत्यापित सरकारी मंडी भाव, डीजल-भाड़ा काटकर शुद्ध लाभ की गणना, 3 व 7 दिवसीय वैज्ञानिक पूर्वानुमान और AI किसान सलाहकार।'
-                  : 'Verified APMC mandi rates, deterministic transport & net profit calculations, walk-forward validated price forecasting, and conversational AI.'}
+                  ? 'मंडी भाव तुलना, डीजल-भाड़ा काटकर शुद्ध लाभ, 3 व 7-दिवसीय मूल्य पूर्वानुमान, थोक खरीदार मिलान और FPO समूह-बिक्री।'
+                  : 'Mandi price intelligence, net in-pocket transport calculator, ML forecasting, direct farmer-buyer marketplace, and FPO lot pooling.'}
               </p>
             </div>
 
@@ -187,10 +201,10 @@ export default function MandiIntelligencePage() {
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-200">
                   <span className={`w-2.5 h-2.5 rounded-full ${dataFreshness.isLive ? 'bg-emerald-400 animate-pulse' : 'bg-emerald-400'}`} />
-                  <span>AGMARKNET Connected</span>
+                  <span>Verified AGMARKNET Data</span>
                 </div>
                 <div className="text-[11px] text-emerald-100 font-mono">
-                  Deterministic Math Engine
+                  OGD Resource #9ef84268
                 </div>
               </div>
 
@@ -205,111 +219,218 @@ export default function MandiIntelligencePage() {
           </div>
         </section>
 
-        {/* Feature Navigation Switcher Tabs */}
-        <section className="bg-white border border-emerald-900/10 rounded-2xl p-1.5 shadow-sm">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5">
+        {/* Global Navigation Tabs (All 3 Parts Accessible) */}
+        <section className="bg-white border border-emerald-900/10 rounded-2xl p-1.5 shadow-sm overflow-x-auto scrollbar-none">
+          <div className="flex items-center gap-1 min-w-[760px] md:min-w-0 md:grid md:grid-cols-7">
             
+            {/* 1. Net Profit Advisor */}
             <button
               onClick={() => setActiveModule('advisor')}
-              className={`flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                 activeModule === 'advisor'
                   ? 'bg-emerald-700 text-white shadow-md shadow-emerald-700/20'
                   : 'text-stone-700 hover:bg-stone-50'
               }`}
             >
-              <Calculator className="w-4 h-4" />
-              <span>{language === 'hi' ? 'शुद्ध मुनाफा सलाहकार' : 'Net Profit Advisor'}</span>
+              <Calculator className="w-3.5 h-3.5" />
+              <span>{language === 'hi' ? 'शुद्ध मुनाफा' : 'Net Profit'}</span>
             </button>
 
+            {/* 2. Marketplace */}
+            <button
+              onClick={() => setActiveModule('marketplace')}
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                activeModule === 'marketplace'
+                  ? 'bg-emerald-700 text-white shadow-md shadow-emerald-700/20'
+                  : 'text-stone-700 hover:bg-stone-50'
+              }`}
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span>{language === 'hi' ? 'मार्केटप्लेस' : 'Marketplace'}</span>
+            </button>
+
+            {/* 3. FPO Group Selling */}
+            <button
+              onClick={() => setActiveModule('fpo')}
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                activeModule === 'fpo'
+                  ? 'bg-emerald-700 text-white shadow-md shadow-emerald-700/20'
+                  : 'text-stone-700 hover:bg-stone-50'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>{language === 'hi' ? 'FPO समूह' : 'FPO Pooling'}</span>
+            </button>
+
+            {/* 4. Price Forecasting */}
             <button
               onClick={() => setActiveModule('forecast')}
-              className={`flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                 activeModule === 'forecast'
                   ? 'bg-emerald-700 text-white shadow-md shadow-emerald-700/20'
                   : 'text-stone-700 hover:bg-stone-50'
               }`}
             >
-              <TrendingUp className="w-4 h-4" />
-              <span>{language === 'hi' ? 'मूल्य पूर्वानुमान' : 'Price Forecasting'}</span>
+              <TrendingUp className="w-3.5 h-3.5" />
+              <span>{language === 'hi' ? 'पूर्वानुमान' : 'Forecasting'}</span>
             </button>
 
+            {/* 5. AI Assistant */}
             <button
               onClick={() => setActiveModule('assistant')}
-              className={`flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                 activeModule === 'assistant'
                   ? 'bg-emerald-700 text-white shadow-md shadow-emerald-700/20'
                   : 'text-stone-700 hover:bg-stone-50'
               }`}
             >
-              <Bot className="w-4 h-4" />
-              <span>{language === 'hi' ? 'AI किसान सलाहकार' : 'AI Assistant'}</span>
+              <Bot className="w-3.5 h-3.5" />
+              <span>{language === 'hi' ? 'AI सलाहकार' : 'AI Assistant'}</span>
             </button>
 
+            {/* 6. Mandi Explorer (Part 1) */}
             <button
               onClick={() => setActiveModule('explorer')}
-              className={`flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                 activeModule === 'explorer'
                   ? 'bg-emerald-700 text-white shadow-md shadow-emerald-700/20'
                   : 'text-stone-700 hover:bg-stone-50'
               }`}
             >
-              <Wheat className="w-4 h-4" />
-              <span>{language === 'hi' ? 'मंडी भाव व नक्शा' : 'Mandi Explorer & Map'}</span>
+              <Wheat className="w-3.5 h-3.5" />
+              <span>{language === 'hi' ? 'मंडी भाव' : 'Mandi Explorer'}</span>
+            </button>
+
+            {/* 7. Alerts & Admin */}
+            <button
+              onClick={() => setActiveModule('admin')}
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                activeModule === 'admin'
+                  ? 'bg-emerald-700 text-white shadow-md shadow-emerald-700/20'
+                  : 'text-stone-700 hover:bg-stone-50'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>{language === 'hi' ? 'प्रशासक' : 'Admin Panel'}</span>
             </button>
 
           </div>
         </section>
 
-        {/* MODULE 1: SMART ADVISOR & NET EARNINGS CALCULATOR */}
+        {/* 1. MODULE: SMART ADVISOR & NET EARNINGS CALCULATOR (PART 2) */}
         {activeModule === 'advisor' && (
           <section className="space-y-6">
             <SmartAdvisorCalculator
               onRecommendationCalculated={(res) => setActiveRecommendation(res)}
             />
 
-            {/* AI Context Integration Prompt Banner */}
-            <div className="bg-gradient-to-r from-emerald-50 to-green-50 border border-emerald-200 rounded-3xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-emerald-600 text-white shadow-sm">
-                  <Bot className="w-5 h-5" />
+            {/* Inter-Module Bridge: Chat with AI or List on Marketplace */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="bg-gradient-to-r from-emerald-50 to-green-50 border border-emerald-200 rounded-3xl p-5 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-xl bg-emerald-600 text-white">
+                    <Bot className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-bold text-emerald-950">
+                      Discuss with AI Assistant
+                    </h4>
+                    <p className="text-[11px] text-emerald-800/80">
+                      Grounded on your calculation. Ask voice questions.
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h4 className="text-sm font-bold text-emerald-950">
-                    {language === 'hi' ? 'गणना के बारे में AI सलाहकार से चर्चा करें' : 'Discuss Calculation with AI Assistant'}
-                  </h4>
-                  <p className="text-xs text-emerald-800/80">
-                    {language === 'hi'
-                      ? 'AI आपकी गणना से सीधे जुड़ा है। बोलकर या लिखकर पूछें कि क्या आज बेचना सही रहेगा।'
-                      : 'Grounded on this exact calculation. Ask voice or text questions about transport trade-offs.'}
-                  </p>
-                </div>
+                <button
+                  onClick={() => setActiveModule('assistant')}
+                  className="px-3.5 py-1.5 bg-emerald-800 text-white rounded-xl text-xs font-bold"
+                >
+                  Chat →
+                </button>
               </div>
 
-              <button
-                onClick={() => setActiveModule('assistant')}
-                className="px-4 py-2 bg-emerald-800 text-white hover:bg-emerald-900 rounded-xl text-xs font-bold transition-all shadow-sm flex-shrink-0"
-              >
-                {language === 'hi' ? 'AI से बात करें →' : 'Chat with AI →'}
-              </button>
+              <div className="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-3xl p-5 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-xl bg-amber-600 text-white">
+                    <ShoppingBag className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-bold text-amber-950">
+                      Sell Directly to Wholesale Buyers
+                    </h4>
+                    <p className="text-[11px] text-amber-800/80">
+                      Save mandi commission by selling at farm gate.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setActiveModule('marketplace')}
+                  className="px-3.5 py-1.5 bg-amber-700 text-white rounded-xl text-xs font-bold"
+                >
+                  Marketplace →
+                </button>
+              </div>
             </div>
           </section>
         )}
 
-        {/* MODULE 2: PRICE FORECASTING & BACKTESTING */}
-        {activeModule === 'forecast' && (
+        {/* 2. MODULE: FARMER PRODUCE & BUYER MARKETPLACE (PART 3) */}
+        {activeModule === 'marketplace' && (
           <section className="space-y-6">
+            <div className="flex items-center justify-center gap-2">
+              <div className="bg-stone-200/80 p-1 rounded-2xl flex items-center gap-1">
+                <button
+                  onClick={() => setMarketplaceSubTab('listings')}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                    marketplaceSubTab === 'listings'
+                      ? 'bg-white text-emerald-900 shadow-sm'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  🌾 {language === 'hi' ? 'किसान उत्पाद लिस्टिंग' : 'Farmer Produce Listings'}
+                </button>
+                <button
+                  onClick={() => setMarketplaceSubTab('demands')}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                    marketplaceSubTab === 'demands'
+                      ? 'bg-white text-emerald-900 shadow-sm'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  🏢 {language === 'hi' ? 'थोक खरीदार व मिल मांग' : 'Buyer & Mill Demands'}
+                </button>
+              </div>
+            </div>
+
+            {marketplaceSubTab === 'listings' ? (
+              <ProduceListingFeed />
+            ) : (
+              <BuyerRequirementsBoard />
+            )}
+          </section>
+        )}
+
+        {/* 3. MODULE: FPO COLLECTIVE POOLING (PART 3) */}
+        {activeModule === 'fpo' && (
+          <section>
+            <FPOGroupSelling />
+          </section>
+        )}
+
+        {/* 4. MODULE: PRICE FORECASTING (PART 2) */}
+        {activeModule === 'forecast' && (
+          <section>
             <PriceForecastCard />
           </section>
         )}
 
-        {/* MODULE 3: AI CONVERSATIONAL VOICE ASSISTANT */}
+        {/* 5. MODULE: AI CONVERSATIONAL VOICE ASSISTANT (PART 2) */}
         {activeModule === 'assistant' && (
           <section className="max-w-3xl mx-auto">
             <AdvisorChat currentRecommendation={activeRecommendation} />
           </section>
         )}
 
-        {/* MODULE 4: MANDI EXPLORER (PART 1) */}
+        {/* 6. MODULE: MANDI EXPLORER & MAP (PART 1) */}
         {activeModule === 'explorer' && (
           <section className="space-y-6">
             <MandiFilterBar
@@ -358,11 +479,11 @@ export default function MandiIntelligencePage() {
               </div>
 
               <span className="text-xs text-stone-500 font-medium hidden sm:inline">
-                {t('pagination.showing')} <b>{records.length}</b> {t('pagination.of')} <b>{total}</b> {t('pagination.records')}
+                Showing <b>{records.length}</b> of <b>{total}</b> mandi quotations
               </span>
             </div>
 
-            {/* Main Display: Cards or Map */}
+            {/* Display: Cards or Map */}
             {activeTab === 'cards' ? (
               <section className="space-y-6">
                 {isLoading ? (
@@ -400,7 +521,7 @@ export default function MandiIntelligencePage() {
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-stone-700 bg-stone-100 hover:bg-stone-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                       >
                         <ChevronLeft className="w-4 h-4" />
-                        <span>{t('pagination.prev')}</span>
+                        <span>Previous</span>
                       </button>
 
                       <button
@@ -408,7 +529,7 @@ export default function MandiIntelligencePage() {
                         disabled={page === totalPages}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-stone-700 bg-stone-100 hover:bg-stone-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                       >
-                        <span>{t('pagination.next')}</span>
+                        <span>Next</span>
                         <ChevronRight className="w-4 h-4" />
                       </button>
                     </div>
@@ -417,13 +538,6 @@ export default function MandiIntelligencePage() {
               </section>
             ) : (
               <section className="bg-white border border-emerald-900/10 rounded-3xl p-5 shadow-sm space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-base font-bold text-stone-900">{t('map.title')}</h3>
-                    <p className="text-xs text-stone-500">{t('map.hint')}</p>
-                  </div>
-                </div>
-
                 <div className="h-[480px] w-full">
                   <DynamicMandiMap
                     records={records}
@@ -444,6 +558,14 @@ export default function MandiIntelligencePage() {
                 />
               </section>
             )}
+          </section>
+        )}
+
+        {/* 7. MODULE: ADMIN COMMAND CENTER & PRICE ALERTS (PART 3) */}
+        {activeModule === 'admin' && (
+          <section className="space-y-8">
+            <AdminDashboardView />
+            <PriceAlertsManager />
           </section>
         )}
 

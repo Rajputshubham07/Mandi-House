@@ -339,3 +339,4 @@ export const AdvisorChat: React.FC<AdvisorChatProps> = ({ currentRecommendation 
     </div>
   );
 };
+

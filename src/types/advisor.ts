@@ -74,3 +74,4 @@ export interface SmartRecommendationResult {
   verdict: RecommendationVerdict;
   calculated_at: string;
 }
+

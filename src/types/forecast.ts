@@ -35,3 +35,4 @@ export interface CommodityForecastResult {
   backtest: BacktestMetrics;
   generated_at: string;
 }
+

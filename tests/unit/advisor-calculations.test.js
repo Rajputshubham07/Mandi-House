@@ -173,3 +173,4 @@ test('Edge Case: Zero distance (farmer located at mandi yard) has zero running f
   assert.equal(atMandi.estimatedTollInr, 0);
   assert.equal(atMandi.totalTransportCostInr, atMandi.baseTransportCostInr);
 });
+

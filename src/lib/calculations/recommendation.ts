@@ -110,3 +110,4 @@ export function rankMandiRecommendations(
     calculated_at: new Date().toISOString(),
   };
 }
+
