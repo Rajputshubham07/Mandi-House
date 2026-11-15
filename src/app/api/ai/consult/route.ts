@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     status: 'online',
-    service: 'KisanMitra AI Advisory Engine',
+    service: 'Mandi House AI Advisory Engine',
     gemini_provider: 'generativelanguage.googleapis.com',
   });
 }

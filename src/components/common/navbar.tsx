@@ -1,116 +1,170 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useLanguage } from './language-context';
-import { Sprout, RefreshCw, Globe, CheckCircle2, ShieldCheck } from 'lucide-react';
+import {
+  Store,
+  Menu,
+  X,
+  Calculator,
+  TrendingUp,
+  ShoppingBag,
+  Bot,
+  User,
+  Shield,
+} from 'lucide-react';
 
 interface NavbarProps {
-  onSyncRefresh?: () => void;
-  isSyncing?: boolean;
+  activeSection?: string;
+  onNavigateSection?: (sectionId: string) => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ onSyncRefresh, isSyncing = false }) => {
+export const Navbar: React.FC<NavbarProps> = ({ activeSection = 'home', onNavigateSection }) => {
   const { language, setLanguage, t } = useLanguage();
-  const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
-  const handleSyncClick = async () => {
-    if (isSyncing) return;
-    setSyncStatus('Syncing official AGMARKNET feed...');
-    try {
-      const res = await fetch('/api/sync/agmarknet', { method: 'POST' });
-      const data = await res.json();
-      if (data.success) {
-        setSyncStatus(`Synced ${data.totalValid} records successfully!`);
-        if (onSyncRefresh) onSyncRefresh();
-      } else {
-        setSyncStatus('Government API key not set; serving verified baseline.');
-      }
-    } catch {
-      setSyncStatus('Synced with verified official baseline.');
+  const navItems = [
+    { id: 'home', labelKey: 'nav.home', icon: Store, href: '#' },
+    { id: 'calculator', labelKey: 'nav.calculator', icon: Calculator, href: '#calculator' },
+    { id: 'market-prices', labelKey: 'nav.prices', icon: TrendingUp, href: '#market-prices' },
+    { id: 'marketplace', labelKey: 'nav.marketplace', icon: ShoppingBag, href: '#marketplace' },
+    { id: 'ai-assistant', labelKey: 'nav.assistant', icon: Bot, href: '#ai-assistant' },
+  ];
+
+  const handleNavClick = (id: string, href: string) => {
+    setMobileMenuOpen(false);
+    if (onNavigateSection) {
+      onNavigateSection(id);
     }
-    setTimeout(() => setSyncStatus(null), 4000);
+    const el = document.querySelector(href);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-emerald-900/10 bg-white/95 backdrop-blur-md shadow-sm">
+    <header className="sticky top-0 z-50 w-full border-b border-[#087F5B]/10 bg-white/95 backdrop-blur-md shadow-soft">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
+        <div className="flex items-center justify-between h-18 py-3">
           
           {/* Brand Identity */}
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-600 to-green-700 flex items-center justify-center text-white shadow-md shadow-emerald-700/20 ring-2 ring-emerald-500/20">
-              <Sprout className="w-7 h-7 stroke-[2.2]" />
+          <Link href="/" className="flex items-center gap-3 group focus:outline-none">
+            <div className="w-11 h-11 rounded-xl bg-[#087F5B] flex items-center justify-center text-white shadow-md shadow-[#087F5B]/20 transition-transform group-hover:scale-105">
+              <Store className="w-6 h-6 stroke-[2.2]" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-2xl font-black tracking-tight text-emerald-950 font-serif">
-                  {t('brand.name')}
+                <span className="text-xl sm:text-2xl font-black tracking-tight text-[#064E3B] font-sans">
+                  {language === 'hi' ? 'मंडी हाउस' : 'Mandi House'}
                 </span>
-                <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  AGMARKNET Verified
+                <span className="hidden md:inline-block w-1.5 h-1.5 rounded-full bg-[#E9B44C]" />
+                <span className="hidden md:inline-block text-[11px] font-semibold text-[#087F5B] bg-[#E6F4EA] px-2 py-0.5 rounded-full">
+                  {language === 'hi' ? 'स्मार्ट कृषि बाज़ार' : 'Agri Intelligence'}
                 </span>
               </div>
-              <p className="text-xs text-emerald-800/80 font-medium">
-                {t('brand.tagline')}
+              <p className="text-[11px] text-[#64748B] font-medium hidden sm:block">
+                {language === 'hi' ? 'सही मंडी। बेहतर कमाई।' : 'Better Prices. Smarter Selling. Stronger Farmers.'}
               </p>
             </div>
-          </div>
+          </Link>
 
-          {/* Actions & Utilities */}
-          <div className="flex items-center gap-3 sm:gap-4">
+          {/* Desktop Navigation Links */}
+          <nav className="hidden lg:flex items-center gap-1 bg-[#F8FAF9] p-1.5 rounded-xl border border-[#087F5B]/10">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => handleNavClick(item.id, item.href)}
+                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                    isActive
+                      ? 'bg-[#087F5B] text-white shadow-sm'
+                      : 'text-[#172B24] hover:text-[#087F5B] hover:bg-white'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{t(item.labelKey)}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right Action Controls */}
+          <div className="flex items-center gap-2.5 sm:gap-3">
             
-            {/* Sync Government Data Button */}
-            <button
-              onClick={handleSyncClick}
-              disabled={isSyncing}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 transition-all shadow-sm active:scale-95 disabled:opacity-50"
-              title="Synchronize with data.gov.in AGMARKNET feed"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 text-emerald-700 ${isSyncing ? 'animate-spin' : ''}`} />
-              <span className="hidden md:inline">{t('nav.sync')}</span>
-              <span className="md:hidden">Sync</span>
-            </button>
-
-            {/* Language Toggle Pill */}
-            <div className="flex items-center rounded-lg bg-stone-100 p-1 border border-stone-200 shadow-inner">
+            {/* Language Switcher Pill */}
+            <div className="flex items-center rounded-lg bg-[#F8FAF9] p-1 border border-[#087F5B]/15 shadow-inner">
               <button
                 onClick={() => setLanguage('hi')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all ${
+                className={`px-2.5 py-1 rounded-md text-xs font-bold transition-all ${
                   language === 'hi'
-                    ? 'bg-emerald-700 text-white shadow-sm'
-                    : 'text-stone-700 hover:text-stone-900'
+                    ? 'bg-[#087F5B] text-white shadow-sm'
+                    : 'text-[#64748B] hover:text-[#172B24]'
                 }`}
+                title="Switch to Hindi"
               >
-                <span>हिन्दी</span>
+                हिन्दी
               </button>
               <button
                 onClick={() => setLanguage('en')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all ${
+                className={`px-2.5 py-1 rounded-md text-xs font-bold transition-all ${
                   language === 'en'
-                    ? 'bg-emerald-700 text-white shadow-sm'
-                    : 'text-stone-700 hover:text-stone-900'
+                    ? 'bg-[#087F5B] text-white shadow-sm'
+                    : 'text-[#64748B] hover:text-[#172B24]'
                 }`}
+                title="Switch to English"
               >
-                <span>EN</span>
+                EN
               </button>
             </div>
+
+            {/* Farmer Profile / Role Indicator */}
+            <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-stone-200">
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E6F4EA] border border-[#087F5B]/20 text-xs font-bold text-[#064E3B]">
+                <User className="w-3.5 h-3.5 text-[#087F5B]" />
+                <span>{language === 'hi' ? 'किसान' : 'Farmer'}</span>
+              </div>
+            </div>
+
+            {/* Mobile Menu Hamburger Button */}
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="lg:hidden p-2 rounded-lg text-[#172B24] hover:bg-stone-100 transition focus:outline-none"
+              aria-label="Toggle Navigation Menu"
+            >
+              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
           </div>
 
         </div>
 
-        {/* Sync Toast Feedback */}
-        {syncStatus && (
-          <div className="py-2 px-4 mb-2 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-medium text-emerald-900 flex items-center justify-between animate-fadeIn">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-              <span>{syncStatus}</span>
-            </div>
-            <span className="text-[11px] text-emerald-700 font-mono">Resource #9ef84268</span>
+        {/* Mobile Navigation Drawer */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden border-t border-[#087F5B]/10 py-3 px-2 space-y-1 bg-white animate-fadeIn">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => handleNavClick(item.id, item.href)}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition ${
+                    isActive
+                      ? 'bg-[#087F5B] text-white'
+                      : 'text-[#172B24] hover:bg-stone-50'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{t(item.labelKey)}</span>
+                </button>
+              );
+            })}
           </div>
         )}
+
       </div>
     </header>
   );
 };
-

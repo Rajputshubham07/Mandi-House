@@ -55,7 +55,7 @@ export const AdminDashboardView: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <h2 className="text-xl font-bold text-stone-900">
-              {language === 'hi' ? 'किसानमित्र AI - मुख्य प्रशासनिक नियंत्रण कक्ष' : 'KisanMitra AI — Admin Command Center'}
+              {language === 'hi' ? 'मंडी हाउस - मुख्य प्रशासनिक नियंत्रण कक्ष' : 'Mandi House — Admin Command Center'}
             </h2>
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
               Platform Oversight

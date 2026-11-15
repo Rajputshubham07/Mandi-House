@@ -138,7 +138,7 @@ export async function checkGeminiAuth(): Promise<GeminiAuthDiagnostic> {
       try {
         const response = await ai.models.generateContent({
           model,
-          contents: 'Ping: Answer in 3 words "KisanMitra AI Verified"',
+          contents: 'Ping: Answer in 3 words "Mandi House Verified"',
         });
 
         const latencyMs = Date.now() - startTime;
@@ -204,7 +204,7 @@ export async function checkGeminiAuth(): Promise<GeminiAuthDiagnostic> {
     } else if (status === 429) {
       actionableGuidance =
         'Rate limit or quota exhausted: Requests exceeded the per-minute or daily quota for this project tier. ' +
-        'KisanMitra AI automatically serves grounded rule-based advisory in the interim.';
+        'Mandi House automatically serves grounded rule-based advisory in the interim.';
     } else if (status === 400) {
       actionableGuidance =
         `Bad Request: Model '${modelName}' may not be supported or prompt failed safety validation. ` +
@@ -252,7 +252,7 @@ export function generateDeterministicGroundedAdvisory(
 
 📌 **सलाह:** अपनी नजदीकी मंडी (${context.baseline_mandi_name || 'नजदीकी मंडी'}) की तुलना में ${context.best_mandi_name} जाने पर आपको सभी खर्चे काटकर भी **₹${context.additional_gain || 0} (${context.percent_gain || 0}%) का अधिक शुद्ध लाभ** प्राप्त होगा। 3-दिवसीय पूर्वानुमान के अनुसार भाव ${context.forecast_3d_direction === 'up' ? 'बढ़ने' : 'स्थिर रहने'} की संभावना है।`;
     }
-    return `नमस्ते किसान भाई! मैं किसानमित्र AI सलाहकार हूँ। आप किसी भी फ़सल (गेहूं, सोयाबीन, प्याज, चना आदि) और अपनी मात्रा का चयन करके सबसे अधिक शुद्ध मुनाफा देने वाली मंडी की सिफारिश और 3 से 7 दिनों का मूल्य पूर्वानुमान प्राप्त कर सकते हैं।`;
+    return `नमस्ते किसान भाई! मैं मंडी हाउस (Mandi House) AI सलाहकार हूँ। आप किसी भी फ़सल (गेहूं, सोयाबीन, प्याज, चना आदि) और अपनी मात्रा का चयन करके सबसे अधिक शुद्ध मुनाफा देने वाली मंडी की सिफारिश और 3 से 7 दिनों का मूल्य पूर्वानुमान प्राप्त कर सकते हैं।`;
   }
 
   // English
@@ -267,7 +267,7 @@ export function generateDeterministicGroundedAdvisory(
 
 📌 **Decision Insight:** Hauling to ${context.best_mandi_name} generates **₹${context.additional_gain || 0} (${context.percent_gain || 0}%) higher net profit** than your closest market (${context.baseline_mandi_name || 'Local APMC'}), after fully deducting diesel and toll expenses. The 3-day forecast indicates a ${context.forecast_3d_direction || 'stable'} trend.`;
   }
-  return `Hello Farmer! I am your KisanMitra AI advisor. Enter your produce quantity and location to calculate net in-hand earnings after transport and see our 3-day and 7-day price forecasts.`;
+  return `Hello Farmer! I am your Mandi House AI advisor. Enter your produce quantity and location to calculate net in-hand earnings after transport and see our 3-day and 7-day price forecasts.`;
 }
 
 /**
@@ -313,7 +313,7 @@ VERIFIED BACKEND CALCULATIONS (DO NOT DEVIATE OR FABRICATE):
 `
     : 'No specific calculation context provided. Answer using general agricultural market guidelines from AGMARKNET.';
 
-  const systemInstruction = `You are KisanMitra AI (किसानमित्र AI), a dedicated, highly knowledgeable, and empathetic agricultural market advisor for Indian farmers.
+  const systemInstruction = `You are Mandi House AI (मंडी हाउस), a dedicated, highly knowledgeable, and empathetic agricultural market advisor for Indian farmers.
 
 CORE SAFETY AND INTEGRITY DIRECTIVES:
 1. STRICT TRUTH IN FINANCIALS: The backend deterministic calculation engine computes all prices, transport costs, APMC fees, net profits, and forecasting metrics. You must NEVER invent, guess, simulate, or hallucinate market rates or profits.

@@ -16,65 +16,77 @@ const config: Config = {
       },
     },
     extend: {
+      fontFamily: {
+        sans: ["var(--font-sans)", "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
+        hindi: ["var(--font-hindi)", "Noto Sans Devanagari", "sans-serif"],
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
+        
+        // Mandi House Brand Design System Palette
+        mandi: {
+          primary: "#087F5B",      // Primary Brand Green
+          dark: "#064E3B",         // Deep Forest Green
+          emerald: "#10B981",      // Vivid Accent Emerald
+          bg: "#F8FAF9",           // Neutral Clean Background
+          surface: "#FFFFFF",      // Card & Surface Pure White
+          text: "#172B24",         // High-contrast Deep Slate/Green Text
+          muted: "#64748B",        // Secondary / Slate Muted Text
+          gold: "#E9B44C",         // Warm Agricultural Gold Accent
+          goldLight: "#FEF3C7",    // Soft Gold Tint
+          greenLight: "#E6F4EA",   // Soft Green Tint
+        },
+
         primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
-          50: "#f0fdf4",
-          100: "#dcfce7",
-          200: "#bbf7d0",
-          300: "#86efac",
-          400: "#4ade80",
-          500: "#22c55e",
-          600: "#16a34a",
-          700: "#15803d",
-          800: "#166534",
-          900: "#14532d",
+          DEFAULT: "#087F5B",
+          foreground: "#FFFFFF",
+          50: "#e6fcf5",
+          100: "#c3fae8",
+          200: "#96f2d7",
+          300: "#63e6be",
+          400: "#38d9a9",
+          500: "#20c997",
+          600: "#12b886",
+          700: "#0ca678",
+          800: "#087F5B",
+          900: "#064E3B",
         },
         secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
+          DEFAULT: "#F1F5F9",
+          foreground: "#172B24",
         },
         destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
+          DEFAULT: "#EF4444",
+          foreground: "#FFFFFF",
         },
         muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
+          DEFAULT: "#F8FAF9",
+          foreground: "#64748B",
         },
         accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
-        },
-        popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
+          DEFAULT: "#E9B44C",
+          foreground: "#172B24",
         },
         card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
-        },
-        // Agricultural specialized palettes
-        agri: {
-          soil: "#78350f",
-          gold: "#d97706",
-          crop: "#15803d",
-          leaf: "#16a34a",
-          wheat: "#fef3c7",
-          sky: "#0284c7",
-          alert: "#b91c1c",
+          DEFAULT: "#FFFFFF",
+          foreground: "#172B24",
         },
       },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
+        "2xl": "1rem",
+        "3xl": "1.5rem",
+      },
+      boxShadow: {
+        soft: "0 2px 10px -2px rgba(8, 127, 91, 0.05), 0 1px 3px 0 rgba(0, 0, 0, 0.04)",
+        card: "0 4px 20px -4px rgba(8, 127, 91, 0.08), 0 2px 6px -1px rgba(0, 0, 0, 0.04)",
+        elevated: "0 10px 30px -10px rgba(6, 78, 59, 0.15), 0 4px 10px -2px rgba(0, 0, 0, 0.05)",
       },
     },
   },
@@ -82,4 +94,3 @@ const config: Config = {
 };
 
 export default config;
-

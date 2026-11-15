@@ -10,11 +10,11 @@ import {
   VolumeX,
   Send,
   Sparkles,
-  ShieldCheck,
   Bot,
   User,
   Loader2,
-  CheckCircle,
+  CheckCircle2,
+  MessageSquare,
 } from 'lucide-react';
 
 interface ChatMessage {
@@ -44,8 +44,8 @@ export const AdvisorChat: React.FC<AdvisorChatProps> = ({ currentRecommendation 
   useEffect(() => {
     const welcomeText =
       language === 'hi'
-        ? 'नमस्ते किसान भाई! मैं किसानमित्र AI हूँ। मैं सरकारी मंडी भावों और आपके परिवहन खर्च की सटीक गणना के आधार पर सलाह देता हूँ। आप मुझसे बोलकर या लिखकर पूछ सकते हैं।'
-        : 'Hello Farmer! I am KisanMitra AI. I explain verified mandi prices and net transport calculations. You can ask me via voice or text.';
+        ? 'नमस्ते किसान भाई! मैं मंडी हाउस (Mandi House) AI सलाहकार हूँ। मैं सरकारी मंडी भावों और आपके परिवहन खर्च की सटीक गणना के आधार पर सलाह देता हूँ। आप मुझसे बोलकर या लिखकर पूछ सकते हैं।'
+        : 'Hello Farmer! I am your Mandi House AI advisor. I explain verified mandi prices and net in-pocket transport calculations. Ask me anything via voice or text.';
 
     setMessages([
       {
@@ -58,51 +58,66 @@ export const AdvisorChat: React.FC<AdvisorChatProps> = ({ currentRecommendation 
     ]);
   }, [language]);
 
-  // Setup Web Speech API for Voice Input
+  // Auto-scroll chat
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const SpeechRecognition =
-        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, isLoading]);
 
-      if (SpeechRecognition) {
-        const recognition = new SpeechRecognition();
-        recognition.continuous = false;
-        recognition.interimResults = false;
-        recognition.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
+  // Voice Speech Recognition Setup
+  useEffect(() => {
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
-        recognition.onstart = () => setIsListening(true);
-        recognition.onend = () => setIsListening(false);
-        recognition.onerror = () => setIsListening(false);
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
 
-        recognition.onresult = (event: any) => {
-          const transcript = event.results[0][0].transcript;
-          if (transcript) {
-            setInputQuery(transcript);
-            handleSubmitQuery(transcript);
-          }
-        };
+      recognition.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        setInputQuery(transcript);
+        setIsListening(false);
+      };
 
-        recognitionRef.current = recognition;
-      }
+      recognition.onerror = () => {
+        setIsListening(false);
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current = recognition;
     }
   }, [language]);
 
-  const toggleVoiceInput = () => {
+  const toggleListening = () => {
     if (!recognitionRef.current) {
-      alert('Speech recognition is not supported in this browser. Please use Chrome/Edge or type your question.');
+      alert(
+        language === 'hi'
+          ? 'आपके ब्राउज़र में आवाज़ पहचान (Voice Input) समर्थित नहीं है।'
+          : 'Voice speech recognition not supported in this browser.'
+      );
       return;
     }
 
     if (isListening) {
       recognitionRef.current.stop();
+      setIsListening(false);
     } else {
-      recognitionRef.current.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
-      recognitionRef.current.start();
+      try {
+        recognitionRef.current.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
+        recognitionRef.current.start();
+        setIsListening(true);
+      } catch (err) {
+        console.error('Speech recognition start failed:', err);
+      }
     }
   };
 
-  const handleSpeak = (text: string) => {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return;
+  const speakText = (text: string) => {
+    if (!('speechSynthesis' in window)) return;
 
     if (isSpeaking) {
       window.speechSynthesis.cancel();
@@ -110,19 +125,20 @@ export const AdvisorChat: React.FC<AdvisorChatProps> = ({ currentRecommendation 
       return;
     }
 
-    const utterance = new SpeechSynthesisUtterance(text);
+    // Strip markdown characters before speech
+    const cleanText = text.replace(/[*#_`]/g, '');
+    const utterance = new SpeechSynthesisUtterance(cleanText);
     utterance.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
     utterance.rate = 0.95;
 
-    utterance.onstart = () => setIsSpeaking(true);
     utterance.onend = () => setIsSpeaking(false);
     utterance.onerror = () => setIsSpeaking(false);
 
+    setIsSpeaking(true);
     window.speechSynthesis.speak(utterance);
   };
 
-  const handleSubmitQuery = async (queryText?: string) => {
-    const textToSend = queryText || inputQuery;
+  const handleSendMessage = async (textToSend: string) => {
     if (!textToSend.trim() || isLoading) return;
 
     const userMessage: ChatMessage = {
@@ -136,7 +152,7 @@ export const AdvisorChat: React.FC<AdvisorChatProps> = ({ currentRecommendation 
     setInputQuery('');
     setIsLoading(true);
 
-    // Prepare calculation context for strict LLM numerical grounding
+    // Build grounded payload from current calculation
     const contextPayload = currentRecommendation
       ? {
           crop_name: currentRecommendation.input.crop_code,
@@ -187,50 +203,83 @@ export const AdvisorChat: React.FC<AdvisorChatProps> = ({ currentRecommendation 
     }
   };
 
-  // Quick Prompt Chips
+  // Farmer-friendly prompt chips
   const promptChips =
     language === 'hi'
       ? [
-          'क्या मुझे आज बेचना चाहिए या 3 दिन रुकना चाहिए?',
-          'सर्वोत्तम मंडी में मुझे कितना शुद्ध अधिक लाभ होगा?',
-          'डीजल और भाड़ा खर्च का विवरण समझाएं',
+          'आज गेहूं का अच्छा भाव कहां है?',
+          'किस मंडी में ज्यादा कमाई होगी?',
+          'परिवहन खर्च कितना पड़ेगा?',
+          'क्या मुझे 3 दिन रुकना चाहिए?',
         ]
       : [
+          'Where is the best wheat price today?',
+          'Which mandi yields higher net profit?',
+          'How is transport cost calculated?',
           'Should I sell today or wait 3 days?',
-          'Why is the recommended mandi more profitable?',
-          'Break down the transport and toll expenses',
         ];
 
   return (
-    <div className="bg-white border border-emerald-900/10 rounded-3xl p-6 shadow-sm flex flex-col h-[520px]">
+    <div className="bg-white border border-[#087F5B]/15 rounded-3xl shadow-card overflow-hidden" id="ai-assistant">
       
-      {/* Chat Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-stone-100 flex-shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-green-700 flex items-center justify-center text-white shadow-sm">
+      {/* Header */}
+      <div className="p-5 sm:p-6 border-b border-stone-100 bg-gradient-to-r from-white to-[#F8FAF9] flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#087F5B] text-white flex items-center justify-center shadow-sm">
             <Bot className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-1.5">
-              <h3 className="text-sm font-bold text-stone-900">
-                {language === 'hi' ? 'किसानमित्र AI सलाहकार' : 'KisanMitra AI Assistant'}
+            <div className="flex items-center gap-2">
+              <h3 className="text-base sm:text-lg font-black text-[#064E3B]">
+                {language === 'hi' ? 'मंडी हाउस AI सलाहकार' : 'Mandi House AI Advisor'}
               </h3>
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#E6F4EA] text-[#087F5B]">
+                <CheckCircle2 className="w-3 h-3 text-[#087F5B]" />
+                {language === 'hi' ? 'सत्यापित गणना पर आधारित' : 'Grounded Financials'}
+              </span>
             </div>
-            <p className="text-[11px] text-stone-400">
-              Gemini Powered • Grounded in Verified Calculations
+            <p className="text-xs text-[#64748B]">
+              {language === 'hi'
+                ? 'सरकारी मंडी भावों और आपके वाहन भाड़े के आधार पर ईमानदार सलाह'
+                : 'Honest selling recommendations grounded in verified APMC numbers'}
             </p>
           </div>
         </div>
 
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-          <ShieldCheck className="w-3 h-3 text-emerald-600" />
-          Zero Hallucination
-        </span>
+        {/* Mute / Audio Playback Control */}
+        <button
+          onClick={() => {
+            const lastBotMsg = [...messages].reverse().find((m) => m.sender === 'assistant');
+            if (lastBotMsg) speakText(lastBotMsg.text);
+          }}
+          className={`p-2.5 rounded-xl border transition ${
+            isSpeaking
+              ? 'bg-amber-100 text-amber-800 border-amber-300 animate-pulse'
+              : 'bg-[#F8FAF9] text-[#64748B] hover:text-[#172B24] border-stone-200'
+          }`}
+          title={isSpeaking ? 'Stop reading' : 'Read last response aloud'}
+        >
+          {isSpeaking ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+        </button>
       </div>
 
-      {/* Messages Scroll Area */}
-      <div className="flex-1 overflow-y-auto py-4 space-y-3.5 pr-1">
+      {/* Grounding Context Banner if Calculator was run */}
+      {currentRecommendation && (
+        <div className="bg-[#E6F4EA]/60 border-b border-[#087F5B]/10 px-5 py-2.5 text-xs text-[#064E3B] flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#087F5B] animate-pulse" />
+            <span>
+              <strong>Active Context:</strong> {currentRecommendation.input.crop_code} • {currentRecommendation.input.quantity_quintals} Qtl • Best: {currentRecommendation.verdict.best_mandi_name} (+₹{currentRecommendation.verdict.additional_gain_inr.toLocaleString('en-IN')})
+            </span>
+          </div>
+          <span className="text-[10px] text-[#087F5B] font-bold hidden sm:inline-block">
+            Connected to Gemini 3.5 Flash
+          </span>
+        </div>
+      )}
+
+      {/* Messages Thread Container */}
+      <div className="p-5 sm:p-6 space-y-4 max-h-[380px] overflow-y-auto bg-[#F8FAF9]/50">
         {messages.map((msg) => {
           const isUser = msg.sender === 'user';
           return (
@@ -239,38 +288,28 @@ export const AdvisorChat: React.FC<AdvisorChatProps> = ({ currentRecommendation 
               className={`flex items-start gap-2.5 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
             >
               <div
-                className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs flex-shrink-0 ${
-                  isUser ? 'bg-stone-800 text-white' : 'bg-emerald-100 text-emerald-800'
+                className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold ${
+                  isUser ? 'bg-[#087F5B] text-white' : 'bg-white border border-[#087F5B]/20 text-[#087F5B] shadow-sm'
                 }`}
               >
                 {isUser ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
               </div>
 
               <div
-                className={`max-w-[85%] sm:max-w-[75%] rounded-2xl p-3.5 text-xs sm:text-sm leading-relaxed ${
+                className={`max-w-[85%] sm:max-w-[75%] rounded-2xl p-4 text-xs sm:text-sm leading-relaxed ${
                   isUser
-                    ? 'bg-emerald-800 text-white font-medium rounded-tr-none'
-                    : 'bg-stone-50 border border-stone-200/80 text-stone-800 rounded-tl-none whitespace-pre-wrap'
+                    ? 'bg-[#087F5B] text-white rounded-tr-none shadow-sm'
+                    : 'bg-white text-[#172B24] border border-stone-200 rounded-tl-none shadow-soft'
                 }`}
               >
-                <div>{msg.text}</div>
-                
+                <div className="whitespace-pre-line">{msg.text}</div>
                 <div
-                  className={`mt-1.5 pt-1 flex items-center justify-between text-[10px] ${
-                    isUser ? 'text-emerald-200' : 'text-stone-400 border-t border-stone-100'
+                  className={`text-[10px] mt-2 flex items-center gap-1 ${
+                    isUser ? 'text-emerald-100 justify-end' : 'text-[#64748B]'
                   }`}
                 >
                   <span>{msg.timestamp}</span>
-                  {!isUser && (
-                    <button
-                      onClick={() => handleSpeak(msg.text)}
-                      className="hover:text-emerald-700 font-semibold inline-flex items-center gap-1"
-                      title="Listen with text-to-speech"
-                    >
-                      <Volume2 className="w-3 h-3" />
-                      <span>Listen</span>
-                    </button>
-                  )}
+                  {msg.isGrounded && <span>• Verified calculation</span>}
                 </div>
               </div>
             </div>
@@ -278,65 +317,86 @@ export const AdvisorChat: React.FC<AdvisorChatProps> = ({ currentRecommendation 
         })}
 
         {isLoading && (
-          <div className="flex items-center gap-2 text-xs text-stone-400 bg-stone-50 p-3 rounded-2xl max-w-xs">
-            <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
-            <span>Analyzing verified calculations...</span>
+          <div className="flex items-center gap-2 text-xs text-[#087F5B] font-semibold p-2">
+            <Loader2 className="w-4 h-4 animate-spin text-[#087F5B]" />
+            <span>
+              {language === 'hi'
+                ? 'मंडी हाउस AI आपके डेटा का विश्लेषण कर रहा है...'
+                : 'Mandi House AI is analyzing verified data...'}
+            </span>
           </div>
         )}
 
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Quick Prompt Chips */}
-      <div className="flex items-center gap-1.5 overflow-x-auto py-2 border-t border-stone-100 scrollbar-none flex-shrink-0">
+      {/* Suggested Quick Prompt Chips */}
+      <div className="p-3 sm:px-6 bg-white border-t border-stone-100 flex items-center gap-2 overflow-x-auto scrollbar-none">
+        <span className="text-[11px] font-bold text-[#64748B] whitespace-nowrap hidden sm:inline-block">
+          Suggestions:
+        </span>
         {promptChips.map((chip, idx) => (
           <button
             key={idx}
-            onClick={() => handleSubmitQuery(chip)}
-            className="text-[11px] font-medium bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200/70 px-2.5 py-1 rounded-full whitespace-nowrap transition-colors"
+            onClick={() => handleSendMessage(chip)}
+            disabled={isLoading}
+            className="text-xs px-3 py-1.5 rounded-full bg-[#F8FAF9] hover:bg-[#E6F4EA] text-[#172B24] hover:text-[#087F5B] border border-stone-200 transition-all whitespace-nowrap active:scale-95 disabled:opacity-50"
           >
             {chip}
           </button>
         ))}
       </div>
 
-      {/* Input Box with Voice & Send */}
-      <div className="pt-2 flex items-center gap-2 flex-shrink-0">
-        <button
-          onClick={toggleVoiceInput}
-          className={`p-2.5 rounded-xl border transition-all active:scale-95 ${
-            isListening
-              ? 'bg-red-600 text-white border-red-700 animate-pulse'
-              : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-          }`}
-          title={isListening ? 'Listening... click to stop' : 'Click to speak in Hindi or English'}
+      {/* Text & Voice Input Bar */}
+      <div className="p-4 sm:p-5 bg-white border-t border-stone-100">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSendMessage(inputQuery);
+          }}
+          className="flex items-center gap-2"
         >
-          {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-        </button>
+          {/* Voice Input Button */}
+          <button
+            type="button"
+            onClick={toggleListening}
+            className={`p-2.5 rounded-xl border transition ${
+              isListening
+                ? 'bg-red-500 text-white border-red-600 animate-pulse'
+                : 'bg-[#F8FAF9] text-[#64748B] hover:text-[#087F5B] hover:bg-[#E6F4EA] border-stone-200'
+            }`}
+            title="Click and speak in Hindi or English"
+          >
+            {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+          </button>
 
-        <input
-          type="text"
-          value={inputQuery}
-          onChange={(e) => setInputQuery(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleSubmitQuery()}
-          placeholder={
-            language === 'hi'
-              ? 'मंडी भाव, भाड़ा या बेचने के समय के बारे में पूछें...'
-              : 'Ask about mandi recommendations, transport, or timing...'
-          }
-          className="flex-1 py-2.5 px-3.5 bg-stone-50 border border-stone-200 rounded-xl text-xs sm:text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white"
-        />
+          <input
+            type="text"
+            value={inputQuery}
+            onChange={(e) => setInputQuery(e.target.value)}
+            placeholder={
+              isListening
+                ? language === 'hi'
+                  ? 'सुन रहा हूँ... बोलिए'
+                  : 'Listening... speak now'
+                : language === 'hi'
+                ? 'अपना सवाल यहाँ लिखें (उदा. आज सोयाबीन कहाँ बेचूँ?)...'
+                : 'Ask advice (e.g. Where should I sell soyabean today?)...'
+            }
+            className="flex-1 px-4 py-2.5 bg-[#F8FAF9] border border-stone-200 rounded-xl text-xs sm:text-sm text-[#172B24] placeholder-[#64748B] focus:bg-white focus:border-[#087F5B] focus:ring-1 focus:ring-[#087F5B] transition shadow-inner"
+          />
 
-        <button
-          onClick={() => handleSubmitQuery()}
-          disabled={!inputQuery.trim() || isLoading}
-          className="p-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl disabled:opacity-40 transition-all active:scale-95"
-        >
-          <Send className="w-4 h-4" />
-        </button>
+          <button
+            type="submit"
+            disabled={!inputQuery.trim() || isLoading}
+            className="px-4 py-2.5 bg-[#087F5B] hover:bg-[#064E3B] text-white rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95 disabled:opacity-50"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Send</span>
+          </button>
+        </form>
       </div>
 
     </div>
   );
 };
-

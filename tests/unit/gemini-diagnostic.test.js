@@ -42,7 +42,7 @@ function generateDeterministicGroundedAdvisory({ language = 'hi', context }) {
 
 📌 **सलाह:** अपनी नजदीकी मंडी (${context.baseline_mandi_name || 'नजदीकी मंडी'}) की तुलना में ${context.best_mandi_name} जाने पर आपको सभी खर्चे काटकर भी **₹${context.additional_gain || 0} (${context.percent_gain || 0}%) का अधिक शुद्ध लाभ** प्राप्त होगा। 3-दिवसीय पूर्वानुमान के अनुसार भाव ${context.forecast_3d_direction === 'up' ? 'बढ़ने' : 'स्थिर रहने'} की संभावना है।`;
     }
-    return `नमस्ते किसान भाई! मैं किसानमित्र AI सलाहकार हूँ।`;
+    return `नमस्ते किसान भाई! मैं मंडी हाउस (Mandi House) AI सलाहकार हूँ।`;
   }
 
   if (context && context.best_mandi_name) {
@@ -56,7 +56,7 @@ function generateDeterministicGroundedAdvisory({ language = 'hi', context }) {
 
 📌 **Decision Insight:** Hauling to ${context.best_mandi_name} generates **₹${context.additional_gain || 0} (${context.percent_gain || 0}%) higher net profit** than your closest market (${context.baseline_mandi_name || 'Local APMC'}), after fully deducting diesel and toll expenses. The 3-day forecast indicates a ${context.forecast_3d_direction || 'stable'} trend.`;
   }
-  return `Hello Farmer! I am your KisanMitra AI advisor.`;
+  return `Hello Farmer! I am your Mandi House AI advisor.`;
 }
 
 test('Masking API key hides secrets and identifies Authorization Key (AQ.) vs Standard (AIza)', () => {

@@ -4,97 +4,113 @@
 
 @layer base {
   :root {
-    --background: 138 20% 98%;
-    --foreground: 150 40% 10%;
+    --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-hindi: 'Noto Sans Devanagari', 'Inter', system-ui, sans-serif;
 
-    --card: 0 0% 100%;
-    --card-foreground: 150 40% 10%;
+    --background: 156 18% 98%;      /* #F8FAF9 */
+    --foreground: 160 30% 13%;      /* #172B24 */
+
+    --card: 0 0% 100%;              /* #FFFFFF */
+    --card-foreground: 160 30% 13%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 150 40% 10%;
+    --popover-foreground: 160 30% 13%;
 
-    --primary: 142 72% 29%; /* Rich Agricultural Emerald Green #15803d */
-    --primary-foreground: 138 20% 98%;
+    --primary: 162 88% 27%;         /* #087F5B Primary Brand Green */
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 140 25% 94%;
-    --secondary-foreground: 145 60% 18%;
+    --secondary: 156 15% 94%;
+    --secondary-foreground: 162 88% 20%;
 
-    --muted: 140 15% 92%;
-    --muted-foreground: 150 10% 40%;
+    --muted: 156 12% 93%;
+    --muted-foreground: 215 16% 47%; /* #64748B Slate Muted */
 
-    --accent: 38 92% 50%; /* Harvest Gold #f59e0b */
-    --accent-foreground: 150 40% 10%;
+    --accent: 40 80% 60%;           /* #E9B44C Accent Gold */
+    --accent-foreground: 160 30% 13%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 140 18% 88%;
-    --input: 140 18% 88%;
-    --ring: 142 72% 29%;
+    --border: 156 15% 90%;
+    --input: 156 15% 90%;
+    --ring: 162 88% 27%;
 
-    --radius: 0.625rem;
+    --radius: 0.875rem;
   }
 
-  .dark {
-    --background: 150 30% 6%;
-    --foreground: 138 20% 95%;
-
-    --card: 150 25% 9%;
-    --card-foreground: 138 20% 95%;
-
-    --popover: 150 25% 9%;
-    --popover-foreground: 138 20% 95%;
-
-    --primary: 142 70% 42%;
-    --primary-foreground: 150 40% 5%;
-
-    --secondary: 150 20% 15%;
-    --secondary-foreground: 138 20% 95%;
-
-    --muted: 150 20% 15%;
-    --muted-foreground: 145 10% 65%;
-
-    --accent: 38 92% 50%;
-    --accent-foreground: 150 40% 10%;
-
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-
-    --border: 150 20% 18%;
-    --input: 150 20% 18%;
-    --ring: 142 70% 42%;
-  }
-}
-
-@layer base {
   * {
     @apply border-border;
   }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
-    @apply bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary;
+    background-color: #F8FAF9;
+    color: #172B24;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
 
-/* Leaflet Map overrides for seamless theme integration */
+/* Custom Scrollbar for modern dashboard */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F8FAF9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+/* Accessible focus ring */
+:focus-visible {
+  outline: 2px solid #087F5B;
+  outline-offset: 2px;
+}
+
+/* Leaflet map styles */
 .leaflet-container {
-  font-family: inherit !important;
   width: 100%;
   height: 100%;
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: 1rem;
+  font-family: inherit;
   z-index: 10;
 }
 
-.custom-mandi-popup .leaflet-popup-content-wrapper {
-  padding: 0;
-  border-radius: 0.75rem;
-  overflow: hidden;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
-  border: 1px solid #e2e8f0;
+.leaflet-popup-content-wrapper {
+  border-radius: 0.75rem !important;
+  box-shadow: 0 10px 25px -5px rgba(8, 127, 91, 0.15) !important;
+  padding: 0.25rem !important;
 }
 
-.custom-mandi-popup .leaflet-popup-content {
-  margin: 0;
-  line-height: 1.4;
+.leaflet-popup-content {
+  margin: 0.75rem !important;
+  line-height: 1.4 !important;
 }
 
+/* Smooth fade-in animation */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

@@ -22,9 +22,9 @@ interface FilterBarProps {
 }
 
 export const MandiFilterBar: React.FC<FilterBarProps> = ({
-  states,
-  districtMap,
-  commodities,
+  states = [],
+  districtMap = {},
+  commodities = [],
   selectedState,
   selectedDistrict,
   selectedCommodity,

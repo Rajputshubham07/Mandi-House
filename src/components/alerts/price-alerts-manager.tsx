@@ -221,12 +221,12 @@ export const PriceAlertsManager: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
           <div className="bg-stone-800/90 rounded-2xl p-4 text-xs font-mono border border-stone-700/60 leading-relaxed text-emerald-100">
             <span className="text-[10px] font-bold text-stone-400 block mb-1 uppercase">HINDI SMS FORMAT:</span>
-            "🌾 [किसानमित्र अलर्ट] किसान भाई, आज इंदौर कृषि मंडी में गेहूं का मॉडल भाव ₹2,780/क्विंटल पहुंच गया है, जो आपके लक्ष्य ₹2,750 से अधिक है। आज माल मंडी ले जाने पर शुद्ध लाभ ₹1,02,400 अनुमानित है।"
+            "🌾 [मंडी हाउस अलर्ट] किसान भाई, आज इंदौर कृषि मंडी में गेहूं का मॉडल भाव ₹2,780/क्विंटल पहुंच गया है, जो आपके लक्ष्य ₹2,750 से अधिक है। आज माल मंडी ले जाने पर शुद्ध लाभ ₹1,02,400 अनुमानित है।"
           </div>
 
           <div className="bg-stone-800/90 rounded-2xl p-4 text-xs font-mono border border-stone-700/60 leading-relaxed text-emerald-100">
             <span className="text-[10px] font-bold text-stone-400 block mb-1 uppercase">ENGLISH WHATSAPP FORMAT:</span>
-            "🌾 [KisanMitra Alert] Hello Farmer, Wheat modal price at Indore APMC has touched ₹2,780/Qtl, crossing your trigger ₹2,750. 3-day forecast is bullish. Estimated in-pocket profit after diesel: ₹1,02,400."
+            "🌾 [Mandi House Alert] Hello Farmer, Wheat modal price at Indore APMC has touched ₹2,780/Qtl, crossing your trigger ₹2,750. 3-day forecast is bullish. Estimated in-pocket profit after diesel: ₹1,02,400."
           </div>
         </div>
       </div>

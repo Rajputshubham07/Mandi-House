@@ -45,7 +45,7 @@ export async function fetchCedaCommodities(): Promise<CedaCommodity[]> {
       headers: {
         'Authorization': `Bearer ${token}`,
         'Accept': 'application/json',
-        'User-Agent': 'KisanMitra-Platform/1.0',
+        'User-Agent': 'MandiHouse-Platform/1.0',
       },
       next: { revalidate: 86400 }, // Cache 24 hours
     });
@@ -75,7 +75,7 @@ export async function fetchCedaGeographies(): Promise<CedaGeography[]> {
       headers: {
         'Authorization': `Bearer ${token}`,
         'Accept': 'application/json',
-        'User-Agent': 'KisanMitra-Platform/1.0',
+        'User-Agent': 'MandiHouse-Platform/1.0',
       },
       next: { revalidate: 86400 },
     });
@@ -103,7 +103,7 @@ export async function queryCedaPrices(query: CedaPriceQuery): Promise<CedaPriceR
         'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json',
         'Accept': 'application/json',
-        'User-Agent': 'KisanMitra-Platform/1.0',
+        'User-Agent': 'MandiHouse-Platform/1.0',
       },
       body: JSON.stringify(query),
       next: { revalidate: 3600 },

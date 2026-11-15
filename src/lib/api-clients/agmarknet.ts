@@ -100,7 +100,7 @@ export async function fetchAgmarknetData(
       method: 'GET',
       headers: {
         Accept: 'application/json',
-        'User-Agent': 'KisanMitra-AgriTech-Platform/1.0',
+        'User-Agent': 'MandiHouse-AgriTech-Platform/1.0',
       },
       next: { revalidate: 1800 }, // 30-minute Next.js edge cache
     });

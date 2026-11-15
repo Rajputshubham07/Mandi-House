@@ -67,7 +67,7 @@ export default function SupabaseTestPage() {
             className="inline-flex items-center gap-2 text-sm text-stone-600 hover:text-emerald-700 transition"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back to KisanMitra AI
+            Back to Mandi House
           </Link>
           <span className="text-xs font-mono bg-stone-200 text-stone-700 px-2.5 py-1 rounded">
             Route: /supabase-test
