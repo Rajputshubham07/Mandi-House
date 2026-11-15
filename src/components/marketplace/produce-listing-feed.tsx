@@ -127,7 +127,7 @@ export const ProduceListingFeed: React.FC = () => {
 
         <button
           onClick={() => setIsModalOpen(true)}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-emerald-700/20 active:scale-95 transition-all"
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#087F5B] hover:bg-[#064E3B] text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-[#087F5B]/20 active:scale-95 transition-all"
         >
           <Plus className="w-4 h-4" />
           <span>{language === 'hi' ? '+ अपनी फ़सल लिस्ट करें' : '+ List Your Produce'}</span>
@@ -143,7 +143,7 @@ export const ProduceListingFeed: React.FC = () => {
               onClick={() => setSelectedCrop(c)}
               className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
                 selectedCrop === c
-                  ? 'bg-emerald-800 text-white shadow-sm'
+                  ? 'bg-[#087F5B] text-white shadow-sm'
                   : 'bg-white border border-stone-200 text-stone-700 hover:bg-stone-50'
               }`}
             >
@@ -156,8 +156,8 @@ export const ProduceListingFeed: React.FC = () => {
           onClick={() => setFpoOnly(!fpoOnly)}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
             fpoOnly
-              ? 'bg-emerald-700 text-white shadow-sm'
-              : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
+              ? 'bg-[#087F5B] text-white shadow-sm'
+              : 'bg-[#E6F4EA] text-[#087F5B] border border-[#087F5B]/20 hover:bg-[#E6F4EA]/80'
           }`}
         >
           <Users className="w-3.5 h-3.5" />

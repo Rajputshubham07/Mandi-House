@@ -51,11 +51,11 @@ export const BuyerRequirementsBoard: React.FC = () => {
             <h3 className="text-xl font-bold text-stone-900">
               {language === 'hi' ? 'थोक खरीदार एवं मिल मांग बोर्ड' : 'Wholesale Buyer & Institutional Demand Board'}
             </h3>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#E6F4EA] text-[#087F5B]">
               Direct Procurement
             </span>
           </div>
-          <p className="text-xs text-stone-500 mt-1">
+          <p className="text-xs text-[#64748B] mt-1">
             {language === 'hi'
               ? 'खाद्य प्रसंस्करण मिलों, निर्यातकों और सॉल्वेंट प्लांटों द्वारा जारी की गई वास्तविक खरीद आवश्यकताएं'
               : 'Direct procurement tenders from verified agro-processors, dal/flour mills, and exporters'}
@@ -70,7 +70,7 @@ export const BuyerRequirementsBoard: React.FC = () => {
               onClick={() => setSelectedCrop(c)}
               className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
                 selectedCrop === c
-                  ? 'bg-emerald-800 text-white shadow-sm'
+                  ? 'bg-[#087F5B] text-white shadow-sm'
                   : 'bg-stone-50 border border-stone-200 text-stone-700 hover:bg-stone-100'
               }`}
             >

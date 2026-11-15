@@ -159,8 +159,17 @@ export const SmartAdvisorCalculator: React.FC<AdvisorCalculatorProps> = ({
   };
 
   const handleCalculate = async () => {
-    setIsLoading(true);
     setError(null);
+
+    const parsedQty = Number(quantity);
+    if (!parsedQty || isNaN(parsedQty) || parsedQty <= 0) {
+      setError(
+        language === 'hi'
+          ? 'कृपया 0 से अधिक वैध फसल मात्रा (क्विंटल) दर्ज करें।'
+          : 'Please enter a valid crop quantity greater than 0 quintals.'
+      );
+      return;
+    }
 
     let lat: number;
     let lng: number;
@@ -170,12 +179,21 @@ export const SmartAdvisorCalculator: React.FC<AdvisorCalculatorProps> = ({
       lat = customLat;
       lng = customLng;
       locationName = customLocationName || 'GPS Location';
-    } else {
-      const selectedHub = REGIONAL_LOCATIONS[Math.max(0, locationIndex)];
+    } else if (locationIndex >= 0 && locationIndex < REGIONAL_LOCATIONS.length) {
+      const selectedHub = REGIONAL_LOCATIONS[locationIndex];
       lat = selectedHub.lat;
       lng = selectedHub.lng;
       locationName = language === 'hi' ? selectedHub.name_hi : selectedHub.name_en;
+    } else {
+      setError(
+        language === 'hi'
+          ? 'कृपया अपना निकटतम क्षेत्र चुनें या GPS चालू करें।'
+          : 'Please select your nearest farming hub or enable GPS.'
+      );
+      return;
     }
+
+    setIsLoading(true);
 
     try {
       const res = await fetch('/api/calculate/net-earnings', {
@@ -183,12 +201,12 @@ export const SmartAdvisorCalculator: React.FC<AdvisorCalculatorProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           crop_code: cropCode,
-          quantity_quintals: Number(quantity),
+          quantity_quintals: parsedQty,
           farmer_lat: lat,
           farmer_lng: lng,
           farmer_location_name: locationName,
           selected_vehicle_type: vehicleOverride !== 'auto' ? vehicleOverride : undefined,
-          max_travel_radius_km: Number(maxRadius),
+          max_travel_radius_km: Number(maxRadius) || 220,
         }),
       });
 
@@ -200,8 +218,12 @@ export const SmartAdvisorCalculator: React.FC<AdvisorCalculatorProps> = ({
           onRecommendationCalculated(data.data);
         }
       } else {
+        const detailMsg = data.details
+          ? Object.values(data.details).flat().join('. ')
+          : null;
         setError(
-          data.error ||
+          detailMsg ||
+            data.error ||
             (language === 'hi'
               ? 'इस दायरे में कोई सक्रिय मंडी नहीं मिली। कृपया दायरा बढ़ाएं या फसल बदलें।'
               : 'No active mandis with trading quotes found within this radius.')

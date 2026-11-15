@@ -174,3 +174,25 @@ test('Edge Case: Zero distance (farmer located at mandi yard) has zero running f
   assert.equal(atMandi.totalTransportCostInr, atMandi.baseTransportCostInr);
 });
 
+test('Decision Correctness: Distant mandi with higher gross price LOSES when transport exceeds spread', () => {
+  const quantity = 10; // Low volume (10 Quintals)
+  // Local Mandi (8 km): ₹2,500/Qtl -> Gross ₹25,000
+  const local = calculateNetEarnings(quantity, 2500, 8, 1.5);
+
+  // Very Distant Mandi (160 km): ₹2,600/Qtl (+₹100/Qtl spread = ₹1,000 extra gross)
+  const distant = calculateNetEarnings(quantity, 2600, 160, 1.5);
+
+  // Transport for 160km road trip dwarfs the ₹1,000 spread
+  assert.ok(
+    local.netEarnings > distant.netEarnings,
+    `Local net (${local.netEarnings}) must beat distant net (${distant.netEarnings}) because transport dominates on small volume`
+  );
+});
+
+test('Validation Guard: Zero quantity produces zero net earnings and zero net price', () => {
+  const zeroQtyResult = calculateNetEarnings(0, 2500, 20, 1.5);
+  assert.equal(zeroQtyResult.grossRevenue, 0);
+  assert.equal(zeroQtyResult.netEarnings, 0);
+});
+
+

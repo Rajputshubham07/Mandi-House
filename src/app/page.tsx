@@ -305,14 +305,14 @@ export default function MandiHouseHomePage() {
       <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-16">
         
         {/* SECTION 1: SMART MANDI CALCULATOR */}
-        <section>
+        <section id="calculator" className="scroll-mt-24">
           <SmartAdvisorCalculator
             onRecommendationCalculated={(res) => setActiveRecommendation(res)}
           />
         </section>
 
         {/* SECTION 2: MARKET PRICE INTELLIGENCE */}
-        <section id="market-prices" className="space-y-6 pt-4 border-t border-stone-200">
+        <section id="market-prices" className="space-y-6 pt-4 border-t border-stone-200 scroll-mt-24">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-[#E6F4EA] text-[#087F5B] mb-2">
@@ -467,7 +467,7 @@ export default function MandiHouseHomePage() {
         </section>
 
         {/* SECTION 3: FARMER MARKETPLACE & DIRECT BUYERS */}
-        <section id="marketplace" className="space-y-6 pt-4 border-t border-stone-200">
+        <section id="marketplace" className="space-y-6 pt-4 border-t border-stone-200 scroll-mt-24">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-[#E6F4EA] text-[#087F5B] mb-2">
@@ -516,7 +516,7 @@ export default function MandiHouseHomePage() {
         </section>
 
         {/* SECTION 4: GROUNDED AI MARKET ADVISOR */}
-        <section id="ai-assistant" className="space-y-6 pt-4 border-t border-stone-200">
+        <section id="ai-assistant" className="space-y-6 pt-4 border-t border-stone-200 scroll-mt-24">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-[#E6F4EA] text-[#087F5B]">
               <Bot className="w-3.5 h-3.5" />
