@@ -66,6 +66,8 @@ export function calculateMandiNetEarnings(
     mandi_name: mandi.name_en,
     state: mandi.state,
     district: mandi.district,
+    latitude: mandi.latitude,
+    longitude: mandi.longitude,
     distance_km: straightDistanceKm,
     road_distance_km: transport.roadDistanceKm,
     modal_price_per_qtl: modalPrice,

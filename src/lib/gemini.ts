@@ -23,20 +23,35 @@ export interface GroundedAdvisoryParams {
   query: string;
   language?: 'hi' | 'en';
   context?: {
+    location_name?: string;
+    search_radius_km?: number;
     crop_name?: string;
     quantity_quintals?: number;
+    quantity_assumed?: boolean;
     best_mandi_name?: string;
     best_distance_km?: number;
     best_road_km?: number;
     best_modal_price?: number;
+    best_gross_revenue?: number;
     best_transport_cost?: number;
     best_other_costs?: number;
     best_net_earnings?: number;
     best_net_price?: number;
+    price_date?: string;
+    data_source?: string;
     baseline_mandi_name?: string;
+    baseline_distance_km?: number;
     baseline_net_earnings?: number;
     additional_gain?: number;
     percent_gain?: number;
+    nearby_mandis?: Array<{
+      mandi_name: string;
+      distance_km: number;
+      road_distance_km: number;
+      modal_price_per_qtl: number;
+      net_earnings_inr: number;
+      reporting_date: string;
+    }>;
     forecast_3d_price?: number;
     forecast_3d_direction?: string;
     forecast_7d_price?: number;
@@ -242,32 +257,70 @@ export function generateDeterministicGroundedAdvisory(
 
   if (language === 'hi') {
     if (context && context.best_mandi_name) {
-      return `किसान भाई, हमारे सत्यापित बैकएंड गणना के अनुसार:
+      const locHeader = context.location_name
+        ? `📍 **आपका स्थान:** ${context.location_name}${context.search_radius_km ? ` (${context.search_radius_km} किमी दायरा)` : ''}\n`
+        : '';
+      const qtyLine = context.quantity_quintals
+        ? `📦 **फसल व मात्रा:** ${context.crop_name || 'उपज'} — ${context.quantity_quintals} क्विंटल${context.quantity_assumed ? ' (अनुमानित उदाहरण मात्रा)' : ''}\n`
+        : '';
+      const comparisonBlock =
+        context.nearby_mandis && context.nearby_mandis.length > 1
+          ? `\n📊 **आसपास की मंडियों की तुलना:**\n` +
+            context.nearby_mandis
+              .slice(0, 3)
+              .map(
+                (m, i) =>
+                  `${i + 1}. **${m.mandi_name}** — भाव: ₹${m.modal_price_per_qtl}/Qtl | दूरी: ${m.distance_km} किमी (~${m.road_distance_km} किमी सड़क) | अनुमानित शुद्ध कमाई: **₹${m.net_earnings_inr}**`
+              )
+              .join('\n') +
+            '\n'
+          : '';
 
-🌾 **आपकी सर्वोत्तम मंडी:** **${context.best_mandi_name}** (${context.best_road_km || 0} किमी सड़क मार्ग)
-💰 **मॉडल भाव:** ₹${context.best_modal_price || 0}/क्विंटल
-🚛 **परिवहन व भाड़ा खर्च:** ₹${context.best_transport_cost || 0} (ईंधन, वाहन किराया व टोल)
-📉 **मंडी शुल्क व हम्माली:** ₹${context.best_other_costs || 0}
-💵 **आपकी जेब में शुद्ध बचत:** **₹${context.best_net_earnings || 0}** (शुद्ध दर: ₹${context.best_net_price || 0}/क्विंटल)
+      return `किसान भाई, हमारे सत्यापित मंडी भाव व परिवहन गणना के अनुसार:
 
-📌 **सलाह:** अपनी नजदीकी मंडी (${context.baseline_mandi_name || 'नजदीकी मंडी'}) की तुलना में ${context.best_mandi_name} जाने पर आपको सभी खर्चे काटकर भी **₹${context.additional_gain || 0} (${context.percent_gain || 0}%) का अधिक शुद्ध लाभ** प्राप्त होगा। 3-दिवसीय पूर्वानुमान के अनुसार भाव ${context.forecast_3d_direction === 'up' ? 'बढ़ने' : 'स्थिर रहने'} की संभावना है।`;
+${locHeader}${qtyLine}🌾 **सबसे ज़्यादा कमाई वाली मंडी:** **${context.best_mandi_name}** (${context.best_distance_km || 0} किमी सीधी दूरी / ~${context.best_road_km || 0} किमी अनुमानित सड़क)
+💰 **सत्यापित मॉडल भाव:** ₹${context.best_modal_price || 0}/क्विंटल${context.price_date ? ` (दिनांक: ${context.price_date}, स्रोत: ${(context.data_source || 'AGMARKNET').toUpperCase()})` : ''}
+🚛 **अनुमानित परिवहन खर्च:** ₹${context.best_transport_cost || 0} (ईंधन, वाहन किराया व टोल — अनुमान)
+📉 **अन्य बिक्री खर्च (मंडी शुल्क व हम्माली):** ₹${context.best_other_costs || 0}
+💵 **अनुमानित शुद्ध बिक्री कमाई:** **₹${context.best_net_earnings || 0}** (प्रभावी दर: ₹${context.best_net_price || 0}/क्विंटल)
+${comparisonBlock}
+📌 **सलाह:** आपकी सबसे नजदीकी मंडी (${context.baseline_mandi_name || 'नजदीकी मंडी'}${context.baseline_distance_km !== undefined ? `, ${context.baseline_distance_km} किमी` : ''}) की तुलना में ${context.best_mandi_name} में सभी अनुमानित बिक्री खर्च काटने के बाद **₹${context.additional_gain || 0} (+${context.percent_gain || 0}%) अधिक कमाई** होने का अनुमान है। *(नोट: इसमें खेती की लागत शामिल नहीं है।)*`;
     }
-    return `नमस्ते किसान भाई! मैं मंडी हाउस (Mandi House) AI सलाहकार हूँ। आप किसी भी फ़सल (गेहूं, सोयाबीन, प्याज, चना आदि) और अपनी मात्रा का चयन करके सबसे अधिक शुद्ध मुनाफा देने वाली मंडी की सिफारिश और 3 से 7 दिनों का मूल्य पूर्वानुमान प्राप्त कर सकते हैं।`;
+    return `नमस्ते किसान भाई! मैं मंडी हाउस (Mandi House) AI सलाहकार हूँ। आप ऊपर **"अपना स्थान चुनें"** या **"GPS स्थान"** सेट करके अपने आसपास की मंडियों की तुलना और अनुमानित शुद्ध बिक्री कमाई जान सकते हैं।`;
   }
 
   // English
   if (context && context.best_mandi_name) {
-    return `Dear Farmer, based on our verified calculation engine:
+    const locHeader = context.location_name
+      ? `📍 **Selected Location:** ${context.location_name}${context.search_radius_km ? ` (${context.search_radius_km} km search radius)` : ''}\n`
+      : '';
+    const qtyLine = context.quantity_quintals
+      ? `📦 **Crop & Volume:** ${context.crop_name || 'Produce'} — ${context.quantity_quintals} Quintals${context.quantity_assumed ? ' (sample baseline quantity)' : ''}\n`
+      : '';
+    const comparisonBlock =
+      context.nearby_mandis && context.nearby_mandis.length > 1
+        ? `\n📊 **Nearby Mandi Comparison:**\n` +
+          context.nearby_mandis
+            .slice(0, 3)
+            .map(
+              (m, i) =>
+                `${i + 1}. **${m.mandi_name}** — Price: ₹${m.modal_price_per_qtl}/Qtl | Distance: ${m.distance_km} km straight-line (~${m.road_distance_km} km est. road) | Est. Net Earnings: **₹${m.net_earnings_inr}**`
+            )
+            .join('\n') +
+          '\n'
+        : '';
 
-🌾 **Recommended APMC:** **${context.best_mandi_name}** (${context.best_road_km || 0} km by road)
-💰 **Quoted Modal Price:** ₹${context.best_modal_price || 0} / Quintal
-🚛 **Total Transport & Fuel:** ₹${context.best_transport_cost || 0}
-📉 **APMC Cess & Unloading Labor:** ₹${context.best_other_costs || 0}
-💵 **Net In-Pocket Farmer Earnings:** **₹${context.best_net_earnings || 0}** (Effective ₹${context.best_net_price || 0}/Qtl)
+    return `Dear Farmer, based on verified AGMARKNET prices and estimated selling costs:
 
-📌 **Decision Insight:** Hauling to ${context.best_mandi_name} generates **₹${context.additional_gain || 0} (${context.percent_gain || 0}%) higher net profit** than your closest market (${context.baseline_mandi_name || 'Local APMC'}), after fully deducting diesel and toll expenses. The 3-day forecast indicates a ${context.forecast_3d_direction || 'stable'} trend.`;
+${locHeader}${qtyLine}🌾 **Best Earning Mandi:** **${context.best_mandi_name}** (${context.best_distance_km || 0} km straight-line / ~${context.best_road_km || 0} km est. road)
+💰 **Verified Modal Price:** ₹${context.best_modal_price || 0} / Quintal${context.price_date ? ` (Date: ${context.price_date}, Source: ${(context.data_source || 'AGMARKNET').toUpperCase()})` : ''}
+🚛 **Estimated Transport Cost:** ₹${context.best_transport_cost || 0} (1.25× Haversine road estimate, fuel, hire & toll)
+📉 **Other Selling Expenses (APMC Cess & Unloading):** ₹${context.best_other_costs || 0}
+💵 **Estimated Net Sale Earnings:** **₹${context.best_net_earnings || 0}** (Effective ₹${context.best_net_price || 0}/Qtl)
+${comparisonBlock}
+📌 **Decision Insight:** Compared to your nearest market (${context.baseline_mandi_name || 'Nearest APMC'}${context.baseline_distance_km !== undefined ? `, ${context.baseline_distance_km} km` : ''}), selling at ${context.best_mandi_name} yields **₹${context.additional_gain || 0} (+${context.percent_gain || 0}%) higher estimated net sale earnings** after transport and market deductions. *(Note: Excludes farm cultivation costs.)*`;
   }
-  return `Hello Farmer! I am your Mandi House AI advisor. Enter your produce quantity and location to calculate net in-hand earnings after transport and see our 3-day and 7-day price forecasts.`;
+  return `Hello Farmer! I am your Mandi House AI advisor. Select your location above ("Use My Location" or "Choose Location Manually") to compare nearby mandis using real AGMARKNET prices and estimated selling costs.`;
 }
 
 /**
@@ -296,22 +349,33 @@ export async function generateGroundedAdvisory(
   }
 
   // Strict grounding context string
+  const nearbySummary =
+    context?.nearby_mandis && context.nearby_mandis.length > 0
+      ? `\n- Evaluated Nearby Mandis:\n` +
+        context.nearby_mandis
+          .slice(0, 5)
+          .map(
+            (m, i) =>
+              `  ${i + 1}. ${m.mandi_name}: Price ₹${m.modal_price_per_qtl}/Qtl (Date: ${m.reporting_date}), Straight-Line ${m.distance_km} km (~${m.road_distance_km} km est. road), Est. Net Earnings ₹${m.net_earnings_inr}`
+          )
+          .join('\n')
+      : '';
+
   const contextString = context
     ? `
 VERIFIED BACKEND CALCULATIONS (DO NOT DEVIATE OR FABRICATE):
+- Farmer Location: ${context.location_name || 'Selected Area'} (Search Radius: ${context.search_radius_km || 100} km)
 - Crop: ${context.crop_name || 'N/A'}
-- Quantity: ${context.quantity_quintals || 'N/A'} Quintals
-- Best Mandi: ${context.best_mandi_name || 'N/A'} (Distance: ${context.best_distance_km || 0} km, Road: ${context.best_road_km || 0} km)
-- Quoted Modal Price: ₹${context.best_modal_price || 0} / Qtl
-- Estimated Logistics & Fuel Cost: ₹${context.best_transport_cost || 0}
-- APMC Cess & Labor Deductions: ₹${context.best_other_costs || 0}
-- NET Farmer In-Hand Earnings: ₹${context.best_net_earnings || 0} (Realized: ₹${context.best_net_price || 0} / Qtl)
-- Baseline/Local Mandi: ${context.baseline_mandi_name || 'Local Mandi'} (Net Earnings: ₹${context.baseline_net_earnings || 0})
-- Additional Net In-Hand Profit: ₹${context.additional_gain || 0} (${context.percent_gain || 0}%)
-- 3-Day Forecast: ₹${context.forecast_3d_price || 'N/A'} (Direction: ${context.forecast_3d_direction || 'stable'})
-- 7-Day Forecast: ₹${context.forecast_7d_price || 'N/A'} (Direction: ${context.forecast_7d_direction || 'stable'})
+- Quantity: ${context.quantity_quintals || 'N/A'} Quintals${context.quantity_assumed ? ' (assumed sample volume)' : ''}
+- Best Earning Mandi: ${context.best_mandi_name || 'N/A'} (Straight-line: ${context.best_distance_km || 0} km, Est. Road 1.25x: ${context.best_road_km || 0} km)
+- Verified Modal Price: ₹${context.best_modal_price || 0} / Qtl (Date: ${context.price_date || 'N/A'}, Source: ${context.data_source || 'AGMARKNET'})
+- Estimated Transport & Fuel Cost: ₹${context.best_transport_cost || 0}
+- Other Selling Expenses (APMC Cess & Labor): ₹${context.best_other_costs || 0}
+- ESTIMATED NET SALE EARNINGS: ₹${context.best_net_earnings || 0} (Realized: ₹${context.best_net_price || 0} / Qtl; excludes cultivation costs)
+- Nearest Baseline Mandi: ${context.baseline_mandi_name || 'Nearest Mandi'} (${context.baseline_distance_km ?? '?'} km, Net Earnings: ₹${context.baseline_net_earnings || 0})
+- Additional Net Sale Earnings Gain: ₹${context.additional_gain || 0} (${context.percent_gain || 0}%)${nearbySummary}
 `
-    : 'No specific calculation context provided. Answer using general agricultural market guidelines from AGMARKNET.';
+    : 'No specific calculation context provided. Do NOT invent mandi prices, distances, or locations — politely ask the farmer to select their location and crop.';
 
   const systemInstruction = `You are Mandi House AI (मंडी हाउस), a dedicated, highly knowledgeable, and empathetic agricultural market advisor for Indian farmers.
 

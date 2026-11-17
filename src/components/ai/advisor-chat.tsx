@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../common/language-context';
-import { SmartRecommendationResult } from '@/types/advisor';
+import { SmartRecommendationResult, SelectedFarmerLocation } from '@/types/advisor';
 import {
   Mic,
   MicOff,
@@ -27,9 +27,15 @@ interface ChatMessage {
 
 interface AdvisorChatProps {
   currentRecommendation?: SmartRecommendationResult | null;
+  selectedLocation?: SelectedFarmerLocation | null;
+  searchRadiusKm?: number;
 }
 
-export const AdvisorChat: React.FC<AdvisorChatProps> = ({ currentRecommendation }) => {
+export const AdvisorChat: React.FC<AdvisorChatProps> = ({
+  currentRecommendation,
+  selectedLocation,
+  searchRadiusKm = 100,
+}) => {
   const { language } = useLanguage();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputQuery, setInputQuery] = useState<string>('');
@@ -153,26 +159,42 @@ export const AdvisorChat: React.FC<AdvisorChatProps> = ({ currentRecommendation 
     setIsLoading(true);
 
     // Build grounded payload from current calculation
-    const contextPayload = currentRecommendation
-      ? {
-          crop_name: currentRecommendation.input.crop_code,
-          quantity_quintals: currentRecommendation.input.quantity_quintals,
-          best_mandi_name: currentRecommendation.verdict.best_mandi_name,
-          best_distance_km: currentRecommendation.options[0]?.distance_km,
-          best_road_km: currentRecommendation.options[0]?.road_distance_km,
-          best_modal_price: currentRecommendation.options[0]?.modal_price_per_qtl,
-          best_transport_cost: currentRecommendation.options[0]?.total_transport_cost_inr,
-          best_other_costs:
-            (currentRecommendation.options[0]?.apmc_cess_amount_inr || 0) +
-            (currentRecommendation.options[0]?.unloading_labor_cost_inr || 0),
-          best_net_earnings: currentRecommendation.verdict.best_net_earnings_inr,
-          best_net_price: currentRecommendation.verdict.best_net_price_per_qtl,
-          baseline_mandi_name: currentRecommendation.verdict.baseline_mandi_name,
-          baseline_net_earnings: currentRecommendation.verdict.baseline_net_earnings_inr,
-          additional_gain: currentRecommendation.verdict.additional_gain_inr,
-          percent_gain: currentRecommendation.verdict.percent_gain,
-        }
-      : null;
+    const contextPayload =
+      currentRecommendation && currentRecommendation.verdict && currentRecommendation.options.length > 0
+        ? {
+            location_name:
+              selectedLocation?.label_en || currentRecommendation.input.farmer_location_name,
+            search_radius_km:
+              currentRecommendation.input.max_travel_radius_km || searchRadiusKm,
+            crop_name: currentRecommendation.input.crop_code,
+            quantity_quintals: currentRecommendation.input.quantity_quintals,
+            best_mandi_name: currentRecommendation.verdict.best_mandi_name,
+            best_distance_km: currentRecommendation.options[0]?.distance_km,
+            best_road_km: currentRecommendation.options[0]?.road_distance_km,
+            best_modal_price: currentRecommendation.options[0]?.modal_price_per_qtl,
+            best_gross_revenue: currentRecommendation.options[0]?.gross_revenue_inr,
+            best_transport_cost: currentRecommendation.options[0]?.total_transport_cost_inr,
+            best_other_costs:
+              (currentRecommendation.options[0]?.apmc_cess_amount_inr || 0) +
+              (currentRecommendation.options[0]?.unloading_labor_cost_inr || 0),
+            best_net_earnings: currentRecommendation.verdict.best_net_earnings_inr,
+            best_net_price: currentRecommendation.verdict.best_net_price_per_qtl,
+            price_date: currentRecommendation.options[0]?.reporting_date,
+            data_source: currentRecommendation.options[0]?.data_source,
+            baseline_mandi_name: currentRecommendation.verdict.baseline_mandi_name,
+            baseline_net_earnings: currentRecommendation.verdict.baseline_net_earnings_inr,
+            additional_gain: currentRecommendation.verdict.additional_gain_inr,
+            percent_gain: currentRecommendation.verdict.percent_gain,
+            nearby_mandis: currentRecommendation.options.slice(0, 5).map((opt) => ({
+              mandi_name: opt.mandi_name,
+              distance_km: opt.distance_km,
+              road_distance_km: opt.road_distance_km,
+              modal_price_per_qtl: opt.modal_price_per_qtl,
+              net_earnings_inr: opt.net_earnings_inr,
+              reporting_date: opt.reporting_date,
+            })),
+          }
+        : null;
 
     try {
       const res = await fetch('/api/ai/consult', {
@@ -182,6 +204,8 @@ export const AdvisorChat: React.FC<AdvisorChatProps> = ({ currentRecommendation 
           query: textToSend,
           language,
           context: contextPayload,
+          selectedLocation: selectedLocation || null,
+          searchRadiusKm,
         }),
       });
 
@@ -195,28 +219,54 @@ export const AdvisorChat: React.FC<AdvisorChatProps> = ({ currentRecommendation 
           isGrounded: true,
         };
         setMessages((prev) => [...prev, botMessage]);
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `bot-err-${Date.now()}`,
+            sender: 'assistant',
+            text:
+              data.error ||
+              (language === 'hi'
+                ? 'सलाह लाने में समस्या आई। कृपया पुनः प्रयास करें।'
+                : 'Could not retrieve advisory right now. Please try again.'),
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          },
+        ]);
       }
     } catch (err) {
       console.error('Failed to get AI advisory:', err);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `bot-neterr-${Date.now()}`,
+          sender: 'assistant',
+          text:
+            language === 'hi'
+              ? 'नेटवर्क त्रुटि हुई। कृपया इंटरनेट जांचकर दोबारा पूछें।'
+              : 'Network error while reaching the advisory engine. Please try again.',
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Farmer-friendly prompt chips
+  // Location-aware farmer prompt chips
   const promptChips =
     language === 'hi'
       ? [
-          'आज गेहूं का अच्छा भाव कहां है?',
-          'किस मंडी में ज्यादा कमाई होगी?',
-          'परिवहन खर्च कितना पड़ेगा?',
-          'क्या मुझे 3 दिन रुकना चाहिए?',
+          'मेरे आसपास गेहूं की सबसे अच्छी मंडी कौन सी है?',
+          'Siwan ke paas sabse achhi mandi batao',
+          '50 km के अंदर मंडियां दिखाओ',
+          'मेरे आसपास आज गेहूं का भाव क्या है?',
         ]
       : [
-          'Where is the best wheat price today?',
-          'Which mandi yields higher net profit?',
-          'How is transport cost calculated?',
-          'Should I sell today or wait 3 days?',
+          'Compare nearby wheat mandis',
+          'Which mandi gives me the highest estimated earnings?',
+          'Show mandis within 50 km',
+          'Siwan ke paas sabse achhi mandi batao',
         ];
 
   return (
@@ -263,17 +313,43 @@ export const AdvisorChat: React.FC<AdvisorChatProps> = ({ currentRecommendation 
         </button>
       </div>
 
-      {/* Grounding Context Banner if Calculator was run */}
-      {currentRecommendation && (
-        <div className="bg-[#E6F4EA]/60 border-b border-[#087F5B]/10 px-5 py-2.5 text-xs text-[#064E3B] flex items-center justify-between">
+      {/* Grounding & Location Context Banner */}
+      {currentRecommendation && currentRecommendation.verdict ? (
+        <div className="bg-[#E6F4EA]/60 border-b border-[#087F5B]/10 px-5 py-2.5 text-xs text-[#064E3B] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#087F5B] animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-[#087F5B] animate-pulse flex-shrink-0" />
             <span>
-              <strong>Active Context:</strong> {currentRecommendation.input.crop_code} • {currentRecommendation.input.quantity_quintals} Qtl • Best: {currentRecommendation.verdict.best_mandi_name} (+₹{currentRecommendation.verdict.additional_gain_inr.toLocaleString('en-IN')})
+              <strong>{language === 'hi' ? 'सक्रिय गणना:' : 'Active Context:'}</strong>{' '}
+              {selectedLocation ? `${language === 'hi' ? selectedLocation.label_hi : selectedLocation.label_en} • ` : ''}
+              {currentRecommendation.input.crop_code} ({currentRecommendation.input.quantity_quintals} Qtl) • Best:{' '}
+              {currentRecommendation.verdict.best_mandi_name} (+₹
+              {currentRecommendation.verdict.additional_gain_inr.toLocaleString('en-IN')})
+            </span>
+          </div>
+          <span className="text-[10px] text-[#087F5B] font-bold hidden sm:inline-block whitespace-nowrap">
+            {language === 'hi' ? 'सत्यापित डेटा' : 'Verified Grounding'}
+          </span>
+        </div>
+      ) : selectedLocation ? (
+        <div className="bg-[#E6F4EA]/40 border-b border-[#087F5B]/10 px-5 py-2 text-xs text-[#064E3B] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#087F5B]" />
+            <span>
+              <strong>{language === 'hi' ? 'चुना गया स्थान:' : 'Active Location:'}</strong>{' '}
+              {language === 'hi' ? selectedLocation.label_hi : selectedLocation.label_en} ({searchRadiusKm} km)
             </span>
           </div>
           <span className="text-[10px] text-[#087F5B] font-bold hidden sm:inline-block">
-            Connected to Gemini 3.5 Flash
+            {language === 'hi' ? 'स्थान-आधारित AI तैयार' : 'Location-Aware AI Ready'}
+          </span>
+        </div>
+      ) : (
+        <div className="bg-amber-50/70 border-b border-amber-200/60 px-5 py-2 text-xs text-amber-900 flex items-center justify-between gap-2">
+          <span>
+            📍{' '}
+            {language === 'hi'
+              ? 'अभी कोई स्थान चुना नहीं गया है। ऊपर स्थान चुनें या प्रश्न में ज़िले का नाम लिखें।'
+              : 'No location selected yet. Choose your location above or mention your district in your question.'}
           </span>
         </div>
       )}

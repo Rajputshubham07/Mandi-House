@@ -14,7 +14,7 @@ import { AdvisorChat } from '@/components/ai/advisor-chat';
 import { AdminDashboardView } from '@/components/admin/admin-dashboard-view';
 import { useLanguage } from '@/components/common/language-context';
 import { MandiPriceRecord, HistoricalPricePoint } from '@/types/mandi';
-import { SmartRecommendationResult } from '@/types/advisor';
+import { SmartRecommendationResult, SelectedFarmerLocation } from '@/types/advisor';
 import {
   TrendingUp,
   MapPin,
@@ -43,8 +43,10 @@ export default function MandiHouseHomePage() {
   // Active section for navbar highlighting
   const [activeSection, setActiveSection] = useState<string>('home');
 
-  // Grounding Context passed from Calculator to AI Assistant
+  // Grounding Context & Location passed from Calculator to AI Assistant
   const [activeRecommendation, setActiveRecommendation] = useState<SmartRecommendationResult | null>(null);
+  const [selectedFarmerLocation, setSelectedFarmerLocation] = useState<SelectedFarmerLocation | null>(null);
+  const [searchRadiusKm, setSearchRadiusKm] = useState<number>(100);
 
   // Marketplace sub-tab
   const [marketplaceTab, setMarketplaceTab] = useState<'listings' | 'demands'>('listings');
@@ -308,6 +310,10 @@ export default function MandiHouseHomePage() {
         <section id="calculator" className="scroll-mt-24">
           <SmartAdvisorCalculator
             onRecommendationCalculated={(res) => setActiveRecommendation(res)}
+            onLocationChange={(loc, rad) => {
+              setSelectedFarmerLocation(loc);
+              setSearchRadiusKm(rad);
+            }}
           />
         </section>
 
@@ -520,7 +526,7 @@ export default function MandiHouseHomePage() {
           <div className="space-y-1">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-[#E6F4EA] text-[#087F5B]">
               <Bot className="w-3.5 h-3.5" />
-              <span>Gemini 3.5 Flash Connected</span>
+              <span>{language === 'hi' ? 'स्थान-आधारित AI सलाहकार' : 'Location-Aware Grounded AI'}</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-black text-[#064E3B] font-sans">
               {t('ai.title')}
@@ -530,7 +536,11 @@ export default function MandiHouseHomePage() {
             </p>
           </div>
 
-          <AdvisorChat currentRecommendation={activeRecommendation} />
+          <AdvisorChat
+            currentRecommendation={activeRecommendation}
+            selectedLocation={selectedFarmerLocation}
+            searchRadiusKm={searchRadiusKm}
+          />
         </section>
 
         {/* SECTION 5: OPTIONAL ADMIN PANEL DRAWER */}

@@ -1,4 +1,5 @@
 import {
+  DiscoveryDiagnostics,
   FarmerTransportInput,
   MandiCostBreakdown,
   RecommendationVerdict,
@@ -7,46 +8,118 @@ import {
 import { Mandi, MandiPriceRecord } from '@/types/mandi';
 import { calculateMandiNetEarnings } from './net-earnings';
 import { formatINR } from '../utils';
+import { recordMatchesCrop } from '../crops';
+import { getSuggestedExpansionRadius, isValidIndiaCoordinate } from '../location';
+
+export interface RankOptionsMeta {
+  isLiveMarketData?: boolean;
+  dataSourceLabel?: string;
+}
 
 export function rankMandiRecommendations(
   input: FarmerTransportInput,
   mandis: Mandi[],
-  priceRecords: MandiPriceRecord[]
+  priceRecords: MandiPriceRecord[],
+  meta?: RankOptionsMeta
 ): SmartRecommendationResult {
-  const maxRadius = input.max_travel_radius_km || 220; // 220 km maximum hauling radius
+  if (!isValidIndiaCoordinate(input.farmer_lat, input.farmer_lng)) {
+    throw new Error('Invalid farmer coordinates. Please select a valid location within India.');
+  }
 
-  // Map each mandi to its price record
+  const maxRadius = input.max_travel_radius_km && input.max_travel_radius_km > 0
+    ? input.max_travel_radius_km
+    : 100;
+
+  let mandisSkippedMissingCoords = 0;
+  let mandisWithCropPrice = 0;
+
+  const allEligibleBreakdowns: MandiCostBreakdown[] = [];
   const candidateBreakdowns: MandiCostBreakdown[] = [];
 
   for (const mandi of mandis) {
-    // Find latest price record for this mandi and crop
-    const record = priceRecords.find(
+    // Strictly require verified coordinates — never invent or default missing lat/lng
+    if (!isValidIndiaCoordinate(mandi.latitude, mandi.longitude)) {
+      mandisSkippedMissingCoords += 1;
+      continue;
+    }
+
+    // Find valid, positive-price market record matching this mandi & normalized crop
+    const matchingRecords = priceRecords.filter(
       (r) =>
-        (r.mandi_id === mandi.id || r.mandi_name.toLowerCase().includes(mandi.district.toLowerCase())) &&
-        (r.commodity_id.toLowerCase().includes(input.crop_code.toLowerCase()) ||
-          r.commodity_name.toLowerCase().includes(input.crop_code.toLowerCase()))
+        r.modal_price_inr > 0 &&
+        (r.mandi_id === mandi.id ||
+          r.mandi_name.toLowerCase().includes(mandi.district.toLowerCase())) &&
+        recordMatchesCrop(r, input.crop_code)
     );
 
-    if (record) {
-      const breakdown = calculateMandiNetEarnings(input, mandi, record);
-      if (breakdown.distance_km <= maxRadius) {
-        candidateBreakdowns.push(breakdown);
-      }
+    if (matchingRecords.length === 0) continue;
+
+    // Pick most recent price record by arrival_date
+    matchingRecords.sort(
+      (a, b) => new Date(b.arrival_date).getTime() - new Date(a.arrival_date).getTime()
+    );
+    const latestRecord = matchingRecords[0];
+    mandisWithCropPrice += 1;
+
+    const breakdown = calculateMandiNetEarnings(input, mandi, latestRecord);
+    allEligibleBreakdowns.push(breakdown);
+
+    // Filter strictly by Haversine straight-line search radius — never silently expand
+    if (breakdown.distance_km <= maxRadius) {
+      candidateBreakdowns.push(breakdown);
     }
   }
 
-  // Sort by highest net earnings in farmer's pocket
-  candidateBreakdowns.sort((a, b) => b.net_earnings_inr - a.net_earnings_inr);
+  // Sort all eligible mandis by straight-line distance to inform radius expansion if empty
+  allEligibleBreakdowns.sort((a, b) => a.distance_km - b.distance_km);
+  const nearestOverall = allEligibleBreakdowns[0];
 
+  const diagnostics: DiscoveryDiagnostics = {
+    search_radius_km: maxRadius,
+    mandis_evaluated: mandis.length,
+    mandis_with_crop_price: mandisWithCropPrice,
+    mandis_within_radius: candidateBreakdowns.length,
+    mandis_skipped_missing_coords: mandisSkippedMissingCoords,
+    nearest_available_mandi_name: nearestOverall?.mandi_name,
+    nearest_available_distance_km: nearestOverall?.distance_km,
+    suggested_radius_km:
+      candidateBreakdowns.length === 0
+        ? getSuggestedExpansionRadius(maxRadius, nearestOverall?.distance_km) ?? undefined
+        : undefined,
+    distance_method: 'haversine_straight_line',
+    road_distance_assumption: 'Estimated road distance uses 1.25× Haversine straight-line factor (no live routing API).',
+    is_live_market_data: Boolean(meta?.isLiveMarketData),
+    data_source_label:
+      meta?.dataSourceLabel ||
+      (meta?.isLiveMarketData
+        ? 'Live AGMARKNET (data.gov.in) + Verified Reference Coordinates'
+        : 'Verified AGMARKNET Baseline Records (Cached Official Bulletin)'),
+  };
+
+  // Return clean empty result instead of crashing when no mandis fall inside radius
   if (candidateBreakdowns.length === 0) {
-    throw new Error('No mandis with price quotations found within the specified travel radius.');
+    return {
+      input: { ...input, max_travel_radius_km: maxRadius },
+      options: [],
+      nearest_options: [],
+      verdict: null,
+      diagnostics,
+      calculated_at: new Date().toISOString(),
+    };
   }
 
-  const bestMandi = candidateBreakdowns[0];
+  // Ranking 1: Best Earning Mandis (descending by estimated net sale earnings)
+  const bestByEarnings = [...candidateBreakdowns].sort(
+    (a, b) => b.net_earnings_inr - a.net_earnings_inr || a.distance_km - b.distance_km
+  );
 
-  // Find baseline mandi: geographically closest mandi to the farmer
-  const sortedByDistance = [...candidateBreakdowns].sort((a, b) => a.distance_km - b.distance_km);
-  const baselineMandi = sortedByDistance[0];
+  // Ranking 2: Nearest Mandis (ascending by Haversine geographic distance)
+  const nearestByDistance = [...candidateBreakdowns].sort(
+    (a, b) => a.distance_km - b.distance_km || b.net_earnings_inr - a.net_earnings_inr
+  );
+
+  const bestMandi = bestByEarnings[0];
+  const baselineMandi = nearestByDistance[0];
 
   const additionalGainInr = Math.max(0, bestMandi.net_earnings_inr - baselineMandi.net_earnings_inr);
   const percentGain =
@@ -54,38 +127,51 @@ export function rankMandiRecommendations(
       ? Math.round((additionalGainInr / baselineMandi.net_earnings_inr) * 1000) / 10
       : 0;
 
-  // Construct deterministic reasons
+  // Construct transparent deterministic reasons
   const keyReasonsEn: string[] = [];
   const keyReasonsHi: string[] = [];
 
   if (bestMandi.mandi_id === baselineMandi.mandi_id) {
-    keyReasonsEn.push(`Your local mandi (${bestMandi.mandi_name}) provides the highest net return by eliminating long-haul transport expenses.`);
-    keyReasonsHi.push(`आपकी स्थानीय मंडी (${bestMandi.mandi_name}) लंबी दूरी के भाड़े को बचाकर सबसे अधिक शुद्ध बचत देती है।`);
-  } else {
     keyReasonsEn.push(
-      `Price advantage of ₹${bestMandi.modal_price_per_qtl - baselineMandi.modal_price_per_qtl}/Qtl at ${bestMandi.mandi_name} easily absorbs the extra ₹${bestMandi.total_transport_cost_inr - baselineMandi.total_transport_cost_inr} transport cost.`
+      `Your nearest mandi (${bestMandi.mandi_name}, ${bestMandi.distance_km} km straight-line / ~${bestMandi.road_distance_km} km est. road) offers the highest estimated net sale earnings by avoiding long-haul transport costs.`
     );
     keyReasonsHi.push(
-      `${bestMandi.mandi_name} में ₹${bestMandi.modal_price_per_qtl - baselineMandi.modal_price_per_qtl}/क्विंटल का ऊंचा भाव अतिरिक्त ₹${bestMandi.total_transport_cost_inr - baselineMandi.total_transport_cost_inr} के परिवहन खर्च को आसानी से कवर कर लेता है।`
+      `आपकी सबसे नजदीकी मंडी (${bestMandi.mandi_name}, ${bestMandi.distance_km} किमी सीधी दूरी / ~${bestMandi.road_distance_km} किमी अनुमानित सड़क) कम भाड़े के कारण सबसे अधिक अनुमानित शुद्ध बिक्री कमाई देती है।`
+    );
+  } else {
+    const priceDiff = bestMandi.modal_price_per_qtl - baselineMandi.modal_price_per_qtl;
+    const extraTransport = bestMandi.total_transport_cost_inr - baselineMandi.total_transport_cost_inr;
+    keyReasonsEn.push(
+      `Higher modal price (+₹${priceDiff}/Qtl) at ${bestMandi.mandi_name} outweighs the extra ₹${extraTransport} estimated transport cost compared to ${baselineMandi.mandi_name}.`
+    );
+    keyReasonsHi.push(
+      `${bestMandi.mandi_name} में ₹${priceDiff}/क्विंटल अधिक भाव, ${baselineMandi.mandi_name} की तुलना में अतिरिक्त ₹${extraTransport} के अनुमानित भाड़े को आसानी से कवर करता है।`
     );
   }
 
   keyReasonsEn.push(
-    `Optimal vehicle: ${bestMandi.vehicle_used.name_en} (${bestMandi.vehicle_count} trip(s)) with ${formatINR(bestMandi.total_transport_cost_inr)} total logistics cost.`
+    `Estimated logistics: ${bestMandi.vehicle_used.name_en} (${bestMandi.vehicle_count} trip) ≈ ${formatINR(bestMandi.total_transport_cost_inr)} using 1.25× Haversine road estimate.`
   );
   keyReasonsHi.push(
-    `उपयुक्त वाहन: ${bestMandi.vehicle_used.name_hi} (${bestMandi.vehicle_count} फेरे), कुल ₹${bestMandi.total_transport_cost_inr} का परिवहन खर्च।`
+    `अनुमानित परिवहन: ${bestMandi.vehicle_used.name_hi} (${bestMandi.vehicle_count} फेरे) ≈ ${formatINR(bestMandi.total_transport_cost_inr)} (1.25× अनुमानित सड़क दूरी)।`
+  );
+
+  keyReasonsEn.push(
+    `Price quoted on ${bestMandi.reporting_date} (${bestMandi.data_source.toUpperCase()}). Estimated net sale earnings exclude farm cultivation costs.`
+  );
+  keyReasonsHi.push(
+    `भाव दिनांक: ${bestMandi.reporting_date} (${bestMandi.data_source.toUpperCase()})। यह अनुमानित शुद्ध बिक्री कमाई है (खेती की लागत शामिल नहीं)।`
   );
 
   const verdictEn =
     bestMandi.mandi_id === baselineMandi.mandi_id
-      ? `Sell at ${bestMandi.mandi_name} (${bestMandi.road_distance_km} km away). It yields the maximum net in-hand earning of ${formatINR(bestMandi.net_earnings_inr)}.`
-      : `Recommended: Travel to ${bestMandi.mandi_name} (${bestMandi.road_distance_km} km away). You earn ${formatINR(additionalGainInr)} (${percentGain}%) MORE net profit after all travel and APMC costs compared to your closest market (${baselineMandi.mandi_name}).`;
+      ? `Sell at ${bestMandi.mandi_name} (${bestMandi.distance_km} km away, ~${bestMandi.road_distance_km} km est. road). Highest estimated net sale earnings: ${formatINR(bestMandi.net_earnings_inr)}.`
+      : `Best Earning Choice: ${bestMandi.mandi_name} (${bestMandi.distance_km} km away, ~${bestMandi.road_distance_km} km est. road). Yields ${formatINR(additionalGainInr)} (+${percentGain}%) MORE estimated net sale earnings than nearest market (${baselineMandi.mandi_name}).`;
 
   const verdictHi =
     bestMandi.mandi_id === baselineMandi.mandi_id
-      ? `सिफारिश: ${bestMandi.mandi_name} (${bestMandi.road_distance_km} किमी दूर) पर बेचें। यह बिना अतिरिक्त भाड़े के अधिकतम ${formatINR(bestMandi.net_earnings_inr)} शुद्ध कमाई देता है।`
-      : `सिफारिश: ${bestMandi.mandi_name} (${bestMandi.road_distance_km} किमी दूर) जाएं। नजदीकी मंडी (${baselineMandi.mandi_name}) की तुलना में परिवहन और टैक्स काटने के बाद भी आपको ${formatINR(additionalGainInr)} (${percentGain}%) का शुद्ध अधिक लाभ मिलेगा।`;
+      ? `सिफारिश: ${bestMandi.mandi_name} (${bestMandi.distance_km} किमी सीधी दूरी, ~${bestMandi.road_distance_km} किमी सड़क) में बेचें। अधिकतम अनुमानित शुद्ध बिक्री कमाई: ${formatINR(bestMandi.net_earnings_inr)}।`
+      : `सर्वश्रेष्ठ कमाई विकल्प: ${bestMandi.mandi_name} (${bestMandi.distance_km} किमी सीधी दूरी, ~${bestMandi.road_distance_km} किमी सड़क)। नजदीकी मंडी (${baselineMandi.mandi_name}) से ${formatINR(additionalGainInr)} (+${percentGain}%) अधिक अनुमानित शुद्ध कमाई।`;
 
   const verdict: RecommendationVerdict = {
     best_mandi_id: bestMandi.mandi_id,
@@ -104,10 +190,11 @@ export function rankMandiRecommendations(
   };
 
   return {
-    input,
-    options: candidateBreakdowns,
+    input: { ...input, max_travel_radius_km: maxRadius },
+    options: bestByEarnings,
+    nearest_options: nearestByDistance,
     verdict,
+    diagnostics,
     calculated_at: new Date().toISOString(),
   };
 }
-

@@ -20,13 +20,40 @@ export interface FarmerTransportInput {
   max_travel_radius_km?: number;
 }
 
+export interface SelectedFarmerLocation {
+  label_en: string;
+  label_hi: string;
+  state: string;
+  district: string;
+  lat: number;
+  lng: number;
+  source: 'gps' | 'manual_hub' | 'manual_search';
+}
+
+export interface DiscoveryDiagnostics {
+  search_radius_km: number;
+  mandis_evaluated: number;
+  mandis_with_crop_price: number;
+  mandis_within_radius: number;
+  mandis_skipped_missing_coords: number;
+  nearest_available_mandi_name?: string;
+  nearest_available_distance_km?: number;
+  suggested_radius_km?: number;
+  distance_method: 'haversine_straight_line';
+  road_distance_assumption: string;
+  is_live_market_data: boolean;
+  data_source_label: string;
+}
+
 export interface MandiCostBreakdown {
   mandi_id: string;
   mandi_name: string;
   state: string;
   district: string;
-  distance_km: number;
-  road_distance_km: number; // Accounting for 1.25x road winding factor
+  latitude?: number;
+  longitude?: number;
+  distance_km: number; // Haversine straight-line geographic distance in km
+  road_distance_km: number; // Estimated road distance (1.25x Haversine assumption)
   modal_price_per_qtl: number;
   gross_revenue_inr: number;
   
@@ -70,8 +97,10 @@ export interface RecommendationVerdict {
 
 export interface SmartRecommendationResult {
   input: FarmerTransportInput;
-  options: MandiCostBreakdown[];
-  verdict: RecommendationVerdict;
+  options: MandiCostBreakdown[]; // Ranked by Best Estimated Net Sale Earnings
+  nearest_options?: MandiCostBreakdown[]; // Ranked by Nearest Geographic Distance
+  verdict: RecommendationVerdict | null;
+  diagnostics?: DiscoveryDiagnostics;
   calculated_at: string;
 }
 
